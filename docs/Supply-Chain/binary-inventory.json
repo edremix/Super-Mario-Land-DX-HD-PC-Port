@@ -1,0 +1,1026 @@
+[
+  {
+    "game": "SML_DX",
+    "file": "Launch.exe",
+    "bytes": 1000448,
+    "sha256": "8208d66a70771aeb6c8fb746bce23f79ae027413b3e17ee7eb2b6bd948e62ea2",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "SHELL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "USER32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-convert-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-environment-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-locale-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-math-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "bcrypt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "libc++.dll",
+    "bytes": 2000384,
+    "sha256": "a0f7544c848fd671657423163220de50c2cd3ade55344a30846679759a795d0e",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-convert-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-locale-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-math-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-multibyte-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-time-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-utility-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libunwind.dll",
+        "resolution": "bundled"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "libEGL.dll",
+    "bytes": 261632,
+    "sha256": "da93c851b7e2e1614787dcd59bcebb61126e3905fa8e196ba57de44811ce251b",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-core-synch-l1-2-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libgcc_s_seh-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libstdc++-6.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "libgcc_s_seh-1.dll",
+    "bytes": 150196,
+    "sha256": "54549c2946c3ccee5d8bd3680fd351539c30018acedea64568e474c40d0900db",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "libGLESv2.dll",
+    "bytes": 11627008,
+    "sha256": "50ec0a8e4b060fa3a965bf922dd244752122c794bff2b0a851a5f4780e254add",
+    "static_imports": [
+      {
+        "dll": "ADVAPI32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "CFGMGR32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "GDI32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "USER32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-core-synch-l1-2-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "d3d9.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "dxgi.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libgcc_s_seh-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libstdc++-6.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "zlib1.dll",
+        "resolution": "bundled"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "libstdc++-6.dll",
+    "bytes": 2460660,
+    "sha256": "dc352127b8f399f95536d75745fcbc76c5b498d44d8fc55469fba1d8abac1823",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libgcc_s_seh-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "libunwind.dll",
+    "bytes": 183808,
+    "sha256": "609c7eec28fb7e53c49b6d9affd5c0332c2997824a1eb8ba064dbaf2013140c4",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-convert-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-environment-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-locale-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "libwinpthread-1.dll",
+    "bytes": 317440,
+    "sha256": "81d1bd9bffa48b5647d2bc47febecfdc18a4788da78c2047e3b581865cb87172",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "SDL2.dll",
+    "bytes": 1785344,
+    "sha256": "53e8fa7e9ed43c30bd650c39396f0d9d2067d2fff0b926c9433b75202592e4aa",
+    "static_imports": [
+      {
+        "dll": "ADVAPI32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "GDI32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "IMM32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "OLEAUT32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "SETUPAPI.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "SHELL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "USER32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "VERSION.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "WINMM.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "ole32.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "SML_DX.exe",
+    "bytes": 5652992,
+    "sha256": "89cc87fe76d174858ea507cca3af2b41c82250a339489ed89d82fa300fbe8fbc",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "SDL2.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "SHELL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "USER32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "WS2_32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-convert-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-environment-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-locale-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-math-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-time-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-utility-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "comdlg32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libGLESv2.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libc++.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libunwind.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      }
+    ]
+  },
+  {
+    "game": "SML_DX",
+    "file": "zlib1.dll",
+    "bytes": 120814,
+    "sha256": "cb7ab3788d10940df874acd97b1821bbb5ee4a91f3eec11982bb5bf7a3c96443",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "Launch.exe",
+    "bytes": 987648,
+    "sha256": "3909fb1a7223c97457982b2e06b7e8d683c2041dcc26d1793886d0f6bf200c66",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "SHELL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "USER32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-convert-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-environment-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-locale-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-math-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "bcrypt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "libc++.dll",
+    "bytes": 2000384,
+    "sha256": "a0f7544c848fd671657423163220de50c2cd3ade55344a30846679759a795d0e",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-convert-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-locale-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-math-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-multibyte-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-time-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-utility-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libunwind.dll",
+        "resolution": "bundled"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "libEGL.dll",
+    "bytes": 261632,
+    "sha256": "da93c851b7e2e1614787dcd59bcebb61126e3905fa8e196ba57de44811ce251b",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-core-synch-l1-2-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libgcc_s_seh-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libstdc++-6.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "libgcc_s_seh-1.dll",
+    "bytes": 150196,
+    "sha256": "54549c2946c3ccee5d8bd3680fd351539c30018acedea64568e474c40d0900db",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "libGLESv2.dll",
+    "bytes": 11627008,
+    "sha256": "50ec0a8e4b060fa3a965bf922dd244752122c794bff2b0a851a5f4780e254add",
+    "static_imports": [
+      {
+        "dll": "ADVAPI32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "CFGMGR32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "GDI32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "USER32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-core-synch-l1-2-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "d3d9.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "dxgi.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libgcc_s_seh-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libstdc++-6.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "zlib1.dll",
+        "resolution": "bundled"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "libstdc++-6.dll",
+    "bytes": 2460660,
+    "sha256": "dc352127b8f399f95536d75745fcbc76c5b498d44d8fc55469fba1d8abac1823",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libgcc_s_seh-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "libunwind.dll",
+    "bytes": 183808,
+    "sha256": "609c7eec28fb7e53c49b6d9affd5c0332c2997824a1eb8ba064dbaf2013140c4",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-convert-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-environment-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-locale-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "libwinpthread-1.dll",
+    "bytes": 317440,
+    "sha256": "81d1bd9bffa48b5647d2bc47febecfdc18a4788da78c2047e3b581865cb87172",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "SDL2.dll",
+    "bytes": 1785344,
+    "sha256": "53e8fa7e9ed43c30bd650c39396f0d9d2067d2fff0b926c9433b75202592e4aa",
+    "static_imports": [
+      {
+        "dll": "ADVAPI32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "GDI32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "IMM32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "OLEAUT32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "SETUPAPI.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "SHELL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "USER32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "VERSION.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "WINMM.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "ole32.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "SML2_DX.exe",
+    "bytes": 33011200,
+    "sha256": "797fcf6e9d3b81c6fccdee34ab789625716aac2e0fbea5be1b11c4fbd43b5487",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "SDL2.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "SHELL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "USER32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "WS2_32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-convert-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-environment-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-locale-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-math-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-private-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-string-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-time-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "api-ms-win-crt-utility-l1-1-0.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "comdlg32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "libGLESv2.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libc++.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libunwind.dll",
+        "resolution": "bundled"
+      },
+      {
+        "dll": "libwinpthread-1.dll",
+        "resolution": "bundled"
+      }
+    ]
+  },
+  {
+    "game": "SML2_DX",
+    "file": "zlib1.dll",
+    "bytes": 120814,
+    "sha256": "cb7ab3788d10940df874acd97b1821bbb5ee4a91f3eec11982bb5bf7a3c96443",
+    "static_imports": [
+      {
+        "dll": "KERNEL32.dll",
+        "resolution": "Windows system"
+      },
+      {
+        "dll": "msvcrt.dll",
+        "resolution": "Windows system"
+      }
+    ]
+  }
+]

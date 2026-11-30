@@ -1,0 +1,95 @@
+[
+  {
+    "name": "gbrecompiled",
+    "revision": "743f52e73ec5cc90478b3591632406ac7764b45c",
+    "source": "https://github.com/mstan/gbrecompiled",
+    "license": "NOASSERTION",
+    "status": "Used mstan checkout lacks a project-wide license file. Original arcanite24 upstream identifies MIT; coverage/terms of fork-specific additions are not independently established."
+  },
+  {
+    "name": "Original GB Recompiled upstream",
+    "source": "https://github.com/arcanite24/gb-recompiled",
+    "license": "MIT",
+    "notice": "GB-Recompiled-Upstream-MIT.txt",
+    "scope": "Original upstream currently identifies MIT; this does not independently establish terms for all modifications in the used mstan development fork."
+  },
+  {
+    "name": "rbengine",
+    "revision": "28a2a472986a7d692d0378a22e756b0936413507",
+    "source": "https://github.com/RetroPortingToolKit/rbengine",
+    "license": "MIT",
+    "notice": "rbengine.txt"
+  },
+  {
+    "name": "SDL2",
+    "version": "2.32.10",
+    "revision": "5d249570393f7a37e037abf22cd6012a4cc56a71",
+    "source": "https://github.com/libsdl-org/SDL/tree/release-2.32.10",
+    "license": "Zlib",
+    "notice": "SDL2.txt"
+  },
+  {
+    "name": "Dear ImGui",
+    "source": "https://github.com/ocornut/imgui",
+    "license": "MIT",
+    "notice": "ImGui.txt",
+    "identity": "Exact vendored sources included in source snapshot."
+  },
+  {
+    "name": "zlib static runtime",
+    "version": "1.3.1",
+    "source": "https://github.com/madler/zlib/tree/v1.3.1",
+    "license": "Zlib",
+    "notice": "zlib.txt"
+  },
+  {
+    "name": "LLVM-MinGW libc++ / libunwind",
+    "version": "20261104-ucrt-x86_64",
+    "source": "https://github.com/mstorsjo/llvm-mingw",
+    "license": "Apache-2.0 WITH LLVM-exception",
+    "notice": "LLVM-MinGW.txt"
+  },
+  {
+    "name": "MinGW runtime / winpthreads",
+    "source": "https://www.mingw-w64.org/",
+    "license": "See bundled per-file notices",
+    "notice": [
+      "MinGW-w64.txt",
+      "MinGW-runtime.txt",
+      "Winpthreads.txt"
+    ]
+  },
+  {
+    "name": "ANGLE / GCC / shared zlib from upstream Windows bundle",
+    "source": "https://github.com/mstan/SuperMarioLand2Recomp",
+    "bundle_metadata": {
+      "version": "0.2.0",
+      "game_head": "be57e210f1c1a11d777b5482076dbbc371468ea1",
+      "engine_head": "743f52e73ec5cc90478b3591632406ac7764b45c",
+      "ui_head": "11e0aa6c8466f177a12bea7ead1f86e7c140d325",
+      "profile": "MinSizeRel, generated O1, native LLE BIOS and RAM fallback",
+      "android_runtime_qa": "waived by owner"
+    },
+    "license": "See ANGLE.txt, GPL-3.0.txt and GCC-Runtime-Exception.txt",
+    "status": "Bundle identifies game/runtime revisions; exact ANGLE/GCC/shared-zlib build revisions not fully established. Generic upstream license copies do not establish exact binary source provenance."
+  },
+  {
+    "name": "Android NDK libc++",
+    "version": "26.3.11579264",
+    "source": "https://developer.android.com/ndk",
+    "license": "NDK notice files included below"
+  },
+  {
+    "name": "Inno Setup",
+    "version": "7.1.1-x64",
+    "source": "https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1",
+    "license": "Inno Setup license",
+    "notice": "Inno-Setup.txt",
+    "scope": "Installer build tool and generated setup/uninstaller"
+  },
+  {
+    "name": "Nintendo game ROMs, generated game code and supplied cover art",
+    "license": "NOASSERTION",
+    "status": "User-supplied content. No distribution permission or relicensing is asserted by this package."
+  }
+]

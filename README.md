@@ -1,2 +1,52 @@
-# Super-Mario-Land-DX-HD-PC-Port
-Super Mario Land DX GBC PC-Port by edremix. Sharp pixel scaling, display formats, cheats, rewind and fast-forward. Windows x64 release 2.2; your own matching DX ROM is required.
+# Super Mario Land DX HD PC-Port — Release 2.2
+
+**Super Mario Land DX GBC PC-Port by edremix**
+
+A Windows x64 port built with static recompilation, sharp presentation of the original GBC pixel graphics, configurable controls, cheats, rewind and fast-forward. **Bring your own exact matching DX ROM. No ROM is included in the public downloads.**
+
+[Download Release 2.2](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.2) · [Installation](docs/INSTALLATION.md) · [Setup and controls](docs/SETUP.md) · [Changes](CHANGELOG.md)
+
+![Original-aspect Windows gameplay](screenshots/01-original-gameplay.png)
+
+## What “HD” means here
+
+The original 160 × 144 pixel image is scaled for modern displays with a sharp pixel filter. The DX ROM supplies the color graphics. This edition does not introduce redrawn HD artwork, replacement textures or additional visible level area. Original preserves the 10:9 image; 4:3 and 16:9 stretch that same image. Black bars can remain outside the selected rectangle. 21:9 and 32:9 are not offered.
+
+## Improvements in this edition
+
+- Standalone Windows launcher and bundled runtime libraries; no separate emulator application or development tools needed to play. The CPU code is statically recompiled; the shared runtime still implements GBC graphics, audio and hardware behavior.
+- Sharp pixel scaling, saved display preference, Original / 4:3 / 16:9 shortcuts and an F2 format switch.
+- Keyboard and configurable controller bindings, with trigger shortcuts for rewind and fast-forward.
+- Individually selectable cheats: Keep 99 lives, Freeze timer and Keep 99 coins. Cheats start disabled. Timer cheats are restricted to gameplay to let completion sequences proceed.
+- In-memory rewind history (up to approximately 30 seconds, depending on runtime behavior), a one-second rewind action, hold-to-fast-forward at about 2.5× and a 4× menu option.
+- English and German application menus with saved language preference. This does not translate the original game's text.
+- A per-user installer, standalone launcher, ROM selection and SHA-256 validation, separate persistent user data, English installation/setup guides, dependency notices and release checksums.
+- App icons based on the supplied original-style cover artwork. Original game and cover artwork authorship remains with its respective owners.
+
+## Screenshots
+
+These are real Windows captures from Release 2.2, without AI-generated or retouched gameplay. The 16:9 view stretches the source image inside the captured window.
+
+![16:9 stretched gameplay](screenshots/02-stretched-16-9.png)
+
+![English runtime settings](screenshots/03-settings-english.png)
+
+![German runtime settings](screenshots/04-settings-german.png)
+
+## Related Android work
+
+The local Android edition received a compact pause menu, larger touch targets, portrait/landscape/automatic orientation, separately saved draggable touch layouts, button size/opacity settings and a toolbar toggle to hide/show controls without opening a menu. A direct Android controller input path handles digital buttons and analog axes, mapping and input tests, deadzones, and release of held input on disconnect or focus loss. Bluetooth testing was reported successful with a GameSir G8 Plus on the user's Samsung device. Android also supports original aspect and stretched fullscreen, cheats, rewind and fast-forward.
+
+**This public release distributes Windows ROM-free packages only.** Existing Android APKs contain a ROM and are excluded. No ROM-free Android APK is offered here.
+
+## Known limits and testing
+
+This is an experimental static recompilation project. Selected gameplay/startup paths, menus, packaging and ROM import were checked; user testing also covered Windows installation and the reported Android/controller combination. A full playthrough and extended save testing remain outstanding. Unsupported static paths may exit in strict mode; perfect compatibility is not promised.
+
+A legacy shortcut/help hint can remain partly German while the English UI is selected. Rewind is temporary RAM history and resets when changing aspect. Disabling a cheat stops forcing its value but does not undo lives or coins already gained. Actual fast-forward speed depends on the device and may mute audio.
+
+## Credits and source
+
+Original games: Nintendo. Runtime/recompiler: [mstan/gbrecompiled](https://github.com/mstan/gbrecompiled), based on [arcanite24/gb-recompiled](https://github.com/arcanite24/gb-recompiled). See [credits and licensing status](docs/CREDITS.md), the preserved [license review](docs/Supply-Chain/LICENSE-REVIEW.md) and individual notices.
+
+The release includes the shared source archive for both ports and build instructions. Raw ROMs and private signing keys are excluded. Generated game code remains game-derived; “ROM-free” is not a claim that every licensing question is resolved. No blanket license for all game content or fork changes is asserted.

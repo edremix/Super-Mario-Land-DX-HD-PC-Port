@@ -1,0 +1,7 @@
+# Dependency and source inventory
+
+The Windows payload includes SDL2.dll, libc++.dll, libunwind.dll, libwinpthread-1.dll, libEGL.dll, libGLESv2.dll, libgcc_s_seh-1.dll, libstdc++-6.dll and zlib1.dll. The application statically links its shared runtime, Dear ImGui, rbengine and its own zlib build. The launcher uses Windows BCrypt, Shell and standard Windows system APIs. binary-inventory.json records SHA-256 and static DLL imports for each executable/DLL and identifies whether a dependency is shipped or provided by Windows. Runtime-selected devices and dynamic graphics-driver libraries are not fully described by a PE import table.
+
+Android ships libmain.so, libSDL2.so and libc++_shared.so for ARM64 and uses Android system graphics/audio/input libraries. The source snapshot records the exact current native and Java sources, Android Gradle projects, local localization catalog, installer/launcher source, generated C, SDL2, zlib and rbengine. Raw ROM files, BIOS images, private signing keys, installed SDK/toolchain binaries, build caches and .git metadata are excluded. Prebuilt legacy Windows graphics DLL source revisions remain an explicit provenance gap; see LICENSE-REVIEW.md.
+
+Source/BUILD.md describes build requirements, paths and checks. Source/source-files.sha256 identifies every supplied source file. Language tests and release checks are included so the new language catalogs and stable widget IDs can be revalidated.

@@ -1,0 +1,25 @@
+# Changes through Release 2.2
+
+## 2.2
+
+Promoted the accepted 2.1 runtime to release 2.2, with updated launcher/package version metadata, English documentation, release archives and checksums. This promotion did not add newly drawn graphics or a different gameplay engine.
+
+## 2.1
+
+English/German application language selection and saved preference; documentation, dependency/provenance records and packaging verification updates.
+
+## 2.0
+
+Windows installers with and without ROM, external ROM selection and validation, a standalone launcher, separate user data, English installation/setup documents and versioned release packaging. Only the without-ROM edition is distributed here.
+
+## 1.4 / 1.4.1
+
+Android controller input path beyond SDL mapping, input testing and remapping; compact menu and larger controls; portrait/landscape support; independent editable touch layouts and visibility toggle. Supplied cover artwork was adopted for app icons.
+
+## 1.2 / 1.3
+
+Selectable cheats, rewind and fast-forward; display format controls; Windows Original/4:3/16:9 stretch choices and Android original/fullscreen stretch. 21:9 and 32:9 options were removed. Touch controls gained a direct show/hide action.
+
+## Initial versions / 1.1
+
+Static-recompilation builds for Windows and Android, with sharper presentation of the original DX pixel graphics and bundled runtime support.

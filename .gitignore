@@ -1,0 +1,14 @@
+*.gb
+*.gbc
+*.gba
+*.rom
+*.bin
+*.apk
+*.keystore
+*.jks
+*.exe
+*.dll
+*.zip
+*.log
+game.gbc
+build/
