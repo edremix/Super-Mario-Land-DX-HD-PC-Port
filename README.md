@@ -4,6 +4,8 @@
 
 A Windows x64 port built with static recompilation, sharp presentation of the original GBC pixel graphics, configurable controls, cheats, rewind and fast-forward. **Bring your own exact matching DX ROM. No ROM is included in the public downloads.**
 
+<a href="https://www.buymeacoffee.com/edremix" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+
 [Download Release 2.3.1](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.3.1) · [Installation](docs/INSTALLATION.md) · [Setup and controls](docs/SETUP.md) · [Changes](CHANGELOG.md)
 
 ![Original-aspect Windows gameplay](screenshots/01-original-gameplay.png)
