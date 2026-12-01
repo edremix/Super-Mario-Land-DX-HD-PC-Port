@@ -1,12 +1,20 @@
-# Super Mario Land DX HD PC-Port — Release 2.3
+# Super Mario Land DX HD PC-Port — Release 2.3.1
 
 **Super Mario Land DX GBC PC-Port by edremix**
 
 A Windows x64 port built with static recompilation, sharp presentation of the original GBC pixel graphics, configurable controls, cheats, rewind and fast-forward. **Bring your own exact matching DX ROM. No ROM is included in the public downloads.**
 
-[Download Release 2.3](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.3) · [Installation](docs/INSTALLATION.md) · [Setup and controls](docs/SETUP.md) · [Changes](CHANGELOG.md)
+[Download Release 2.3.1](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.3.1) · [Installation](docs/INSTALLATION.md) · [Setup and controls](docs/SETUP.md) · [Changes](CHANGELOG.md)
 
 ![Original-aspect Windows gameplay](screenshots/01-original-gameplay.png)
+
+## Fixed in 2.3.1: first-game .sav / .srm transfer
+
+The Save games menu now includes **Export .sav** and **Import .sav / .srm** on Windows and Android. The supplied DX ROM declares 2,048 bytes of battery RAM. The previous first-game exclusion was incorrect. Checkpoint features and automatic recovery backups are retained.
+
+Exact 2-KB SRAM is accepted; 8/32-KB containers are accepted when their unused area is recognizable zero/FF padding or repeats the 2-KB RAM. Exports contain 2 KB and may be named .sav or .srm. Raw saves do not identify their game. A nonempty import creates a backup and restarts the machine.
+
+An entirely FF-filled .srm is erased/empty and contains no progress to restore. The app now explains this and leaves live progress unchanged. RetroArch .state files are a different format; renaming one does not convert it to .srm or to this port's .smlsave checkpoints. See [Setup](docs/SETUP.md).
 
 ## Save game import/export — new in 2.3
 
@@ -14,7 +22,7 @@ Windows: **F10 / Escape → Save games** (German: **Spielstände**). Android: **
 
 Every import first writes an automatic recovery checkpoint to **User Data / Save Backups**. Windows users can import that backup directly. Android offers **Export latest backup** to copy it out of app storage. A failed backup prevents import. Damaged or incompatible checkpoints leave current progress unchanged.
 
-**Super Mario Land 2 DX** also imports/exports **8,192-byte .sav battery files** for normal game progress, including Windows ↔ Android transfer. A .sav import restarts the machine. Raw .sav files do not identify their game: select a matching DX save. The first Super Mario Land has no original battery saving and uses checkpoints.
+**Super Mario Land 2 DX** also imports/exports **8,192-byte .sav battery files** for normal game progress, including Windows ↔ Android transfer. A .sav import restarts the machine. Raw .sav files do not identify their game: select a matching DX save. The supplied first-game DX ROM declares 2-KB battery RAM. Its .sav/.srm transfer was incorrectly disabled in 2.3 and is enabled in the first-game hotfix 2.3.1. An erased FF-filled SRAM image contains no progress; use checkpoints for exact moments.
 
 Settings and touch/controller layouts are kept separately. Imported state clears rewind history. See [the full save guide](docs/SETUP.md). Fresh physical Android document-picker testing remains outstanding; both APK builds and native transfer tests passed.
 

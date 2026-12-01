@@ -35,6 +35,16 @@ A .smlsave checkpoint stores the current game moment, including RAM and hardware
 
 Before each import, the current moment is saved automatically to User Data / Save Backups. A failed backup prevents import. Windows: open User Data from the Start menu; import a backup checkpoint to restore it. Android: use Export latest backup in the Save games menu, then import that file. Keep important exports somewhere outside the app; uninstalling Android can remove private backups.
 
-Super Mario Land 2 DX additionally offers Export .sav and Import .sav for its normal cartridge progress. A matching raw .sav must contain exactly 8,192 bytes. Raw .sav files carry no ROM identity: choose a save from the same DX version. A .sav import restarts the machine so the game reads the imported progress. These battery saves are the format to use for normal progress transfer between Windows and Android. Super Mario Land DX has no original battery saving and uses checkpoints to preserve progress.
+Super Mario Land 2 DX additionally offers Export .sav and Import .sav for its normal cartridge progress. A matching raw .sav must contain exactly 8,192 bytes. Raw .sav files carry no ROM identity: choose a save from the same DX version. A .sav import restarts the machine so the game reads the imported progress. These battery saves are the format to use for normal progress transfer between Windows and Android. The supplied first-game DX ROM declares 2-KB battery RAM. Its .sav/.srm transfer is enabled in first-game hotfix 2.3.1; an erased FF-filled SRAM contains no progress.
 
 The game stays paused during the transfer. Rewind history is cleared after an import. Settings, controls and touch layouts are not part of the transfer. Cheats remain application options: turn them off before loading a clean save. Automatic backups contain no ROM.
+
+## First-game SRAM import/export — fixed in 2.3.1
+
+Windows: F10/Escape > Save games. Android: Menu > Save games. The first DX edition now offers Export .sav and Import .sav / .srm. The supplied DX ROM declares MBC5 battery RAM with 2,048 usable bytes; the first game's raw SRAM buttons were incorrectly disabled in 2.3. The second game remains at version 2.3.
+
+Use Import .sav / .srm for a raw battery save. A 2,048-byte file is accepted directly. An 8,192- or 32,768-byte container is accepted only when the extra area is recognizable zero/FF padding or repeats the 2-KB RAM. Other sizes or unrecognized padding are rejected. Exports contain the 2-KB cartridge RAM and may use either .sav or .srm as their filename extension; the byte format is the same. Raw SRAM has no game identity: use only a save for the matching DX ROM.
+
+An entirely FF-filled SRAM file is erased/empty. It contains no persistent progress to recover. Import reports this clearly and leaves the running game unchanged. An .srm extension does not make an emulator checkpoint: a separate RetroArch .state file is a different format and is not supported by this runtime's checkpoint loader. Renaming extensions does not convert formats. Use .smlsave checkpoints to preserve an exact moment in this port, including games whose SRAM contains no progress.
+
+Before a nonempty import, an automatic .smlsave backup is written to User Data / Save Backups. A failed backup cancels import. A successful SRAM import restarts the machine. Existing save files, controls and application IDs are preserved during an update. Android is version 2.3.1, versionCode 11, signed with the same key. Physical Android file-picker testing remains outstanding.

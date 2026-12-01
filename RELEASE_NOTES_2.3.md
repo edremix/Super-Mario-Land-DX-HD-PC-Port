@@ -6,7 +6,7 @@ Windows: **F10 / Escape → Save games** (German: **Spielstände**). Android: **
 
 Every import first writes an automatic recovery checkpoint to **User Data / Save Backups**. Windows users can import that backup directly. Android offers **Export latest backup** to copy it out of app storage. A failed backup prevents import. Damaged or incompatible checkpoints leave current progress unchanged.
 
-**Super Mario Land 2 DX** also imports/exports **8,192-byte .sav battery files** for normal game progress, including Windows ↔ Android transfer. A .sav import restarts the machine. Raw .sav files do not identify their game: select a matching DX save. The first Super Mario Land has no original battery saving and uses checkpoints.
+**Super Mario Land 2 DX** also imports/exports **8,192-byte .sav battery files** for normal game progress, including Windows ↔ Android transfer. A .sav import restarts the machine. Raw .sav files do not identify their game: select a matching DX save. The supplied first-game DX ROM declares 2-KB battery RAM. Its .sav/.srm transfer was incorrectly disabled in 2.3 and is enabled in the first-game hotfix 2.3.1. An erased FF-filled SRAM image contains no progress; use checkpoints for exact moments.
 
 Settings and touch/controller layouts are kept separately. Imported state clears rewind history. See [the full save guide](docs/SETUP.md). Fresh physical Android document-picker testing remains outstanding; both APK builds and native transfer tests passed.
 

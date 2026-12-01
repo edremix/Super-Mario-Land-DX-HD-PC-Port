@@ -1,4 +1,8 @@
-# Changes through Release 2.3
+# Changes through Release 2.3.1
+
+## 2.3.1
+
+Fixed the first-game exclusion of raw SRAM import/export. Added .srm selection, recognition of padded/mirrored 2-KB SRAM, and a clear no-progress message for erased FF files. The second game remains 2.3.
 
 ## 2.3
 
