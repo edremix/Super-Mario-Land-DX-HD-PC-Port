@@ -1,4 +1,4 @@
-# License review - Release 2.2
+# License review - Release 2.3
 
 ## Confirmed notices
 

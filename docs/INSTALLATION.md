@@ -12,7 +12,7 @@ Provide your own matching DX ROM. A different region, revision or patch is rejec
 
 ## Install
 
-1. Download `Super-Mario-Land-DX-2.2-ROM-Free.zip` from Release 2.2 and extract it, or download the direct `Windows-Without-ROM.exe` installer.
+1. Download `Super-Mario-Land-DX-2.3-ROM-Free.zip` from Release 2.3 and extract it, or download the direct `Windows-Without-ROM.exe` installer.
 2. Run the installer. On the Select DX ROM page, browse to the matching file. Setup validates its SHA-256 and copies it as `game.gbc`; your source file is not moved or modified.
 3. Choose the installation folder and optional desktop shortcut, then install. The default folder is `%LOCALAPPDATA%\Programs\edremix\SML_DX`.
 4. Start the game with its Start-menu shortcut or `Launch.exe`. Display-format shortcuts are also provided.
@@ -23,7 +23,7 @@ The installer is not Authenticode-signed, so Windows may show an unknown-publish
 
 Close the game before updating. Setup asks for the ROM again and can reuse an already installed matching `game.gbc`. User data is stored separately in `%LOCALAPPDATA%\edremix\SML_DX`. The Start-menu User Data shortcut opens saves, settings and Game.log. Updates and uninstall preserve this data folder; back it up for important progress.
 
-Uninstall through Windows Settings > Apps or the installed uninstaller. Installed program files and the installer-managed ROM copy are removed; the original source ROM outside the application folder is untouched. Old portable save folders are not migrated automatically: back them up, run 2.2 once, close it and copy the desired saves into the new data folder.
+Uninstall through Windows Settings > Apps or the installed uninstaller. Installed program files and the installer-managed ROM copy are removed; the original source ROM outside the application folder is untouched. Old portable save folders are not migrated automatically: back them up, run 2.3 once, close it and copy the desired saves into the new data folder.
 
 ## Automated installation
 

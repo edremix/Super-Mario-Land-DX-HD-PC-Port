@@ -1,12 +1,22 @@
-# Super Mario Land DX HD PC-Port — Release 2.2
+# Super Mario Land DX HD PC-Port — Release 2.3
 
 **Super Mario Land DX GBC PC-Port by edremix**
 
 A Windows x64 port built with static recompilation, sharp presentation of the original GBC pixel graphics, configurable controls, cheats, rewind and fast-forward. **Bring your own exact matching DX ROM. No ROM is included in the public downloads.**
 
-[Download Release 2.2](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.2) · [Installation](docs/INSTALLATION.md) · [Setup and controls](docs/SETUP.md) · [Changes](CHANGELOG.md)
+[Download Release 2.3](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.3) · [Installation](docs/INSTALLATION.md) · [Setup and controls](docs/SETUP.md) · [Changes](CHANGELOG.md)
 
 ![Original-aspect Windows gameplay](screenshots/01-original-gameplay.png)
+
+## Save game import/export — new in 2.3
+
+Windows: **F10 / Escape → Save games** (German: **Spielstände**). Android: **Menu → Save games** in the local Android edition. Export a **.smlsave checkpoint** to preserve this exact game moment, then import it to resume. Checkpoints require the same game, platform and compatible build; they are not a universal emulator save format.
+
+Every import first writes an automatic recovery checkpoint to **User Data / Save Backups**. Windows users can import that backup directly. Android offers **Export latest backup** to copy it out of app storage. A failed backup prevents import. Damaged or incompatible checkpoints leave current progress unchanged.
+
+**Super Mario Land 2 DX** also imports/exports **8,192-byte .sav battery files** for normal game progress, including Windows ↔ Android transfer. A .sav import restarts the machine. Raw .sav files do not identify their game: select a matching DX save. The first Super Mario Land has no original battery saving and uses checkpoints.
+
+Settings and touch/controller layouts are kept separately. Imported state clears rewind history. See [the full save guide](docs/SETUP.md). Fresh physical Android document-picker testing remains outstanding; both APK builds and native transfer tests passed.
 
 ## What “HD” means here
 
@@ -25,7 +35,7 @@ The original 160 × 144 pixel image is scaled for modern displays with a sharp p
 
 ## Screenshots
 
-These are real Windows captures from Release 2.2, without AI-generated or retouched gameplay. The 16:9 view stretches the source image inside the captured window.
+These are real Windows captures from Release 2.2 (the earlier interface, before the new Save games button), without AI-generated or retouched gameplay. The 16:9 view stretches the source image inside the captured window.
 
 ![16:9 stretched gameplay](screenshots/02-stretched-16-9.png)
 

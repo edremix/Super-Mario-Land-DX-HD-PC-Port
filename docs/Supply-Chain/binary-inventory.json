@@ -3,7 +3,7 @@
     "game": "SML_DX",
     "file": "Launch.exe",
     "bytes": 1000448,
-    "sha256": "8208d66a70771aeb6c8fb746bce23f79ae027413b3e17ee7eb2b6bd948e62ea2",
+    "sha256": "3860558d554c0cf63fa621c0648e08c6d46b886659bc9a98e5a784c3b02cf67f",
     "static_imports": [
       {
         "dll": "KERNEL32.dll",
@@ -402,8 +402,8 @@
   {
     "game": "SML_DX",
     "file": "SML_DX.exe",
-    "bytes": 5652992,
-    "sha256": "89cc87fe76d174858ea507cca3af2b41c82250a339489ed89d82fa300fbe8fbc",
+    "bytes": 5678080,
+    "sha256": "c3275694f80e60c2b98c797514732983e8adc10c056a515e367f34cf0b40d4a6",
     "static_imports": [
       {
         "dll": "KERNEL32.dll",
@@ -515,7 +515,7 @@
     "game": "SML2_DX",
     "file": "Launch.exe",
     "bytes": 987648,
-    "sha256": "3909fb1a7223c97457982b2e06b7e8d683c2041dcc26d1793886d0f6bf200c66",
+    "sha256": "4b2b466be36bd925c2ea738bfe6781bf503915552a238a98bae92a55b6fb3446",
     "static_imports": [
       {
         "dll": "KERNEL32.dll",
@@ -914,8 +914,8 @@
   {
     "game": "SML2_DX",
     "file": "SML2_DX.exe",
-    "bytes": 33011200,
-    "sha256": "797fcf6e9d3b81c6fccdee34ab789625716aac2e0fbea5be1b11c4fbd43b5487",
+    "bytes": 33037824,
+    "sha256": "d09fa1a475e215df2b8380a5e0dd8d028666d5668beba4d5c3941139431ba9d3",
     "static_imports": [
       {
         "dll": "KERNEL32.dll",

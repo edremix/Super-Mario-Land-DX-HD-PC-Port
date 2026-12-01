@@ -1,4 +1,4 @@
-# Release 2.2 source snapshot
+# Release 2.3 source snapshot
 
 This snapshot contains the actual local runtime/recompiler source, generated C for both games, current game feature module, Android Java/Gradle projects, SDL2 2.32.10, zlib 1.3.1, rbengine and the launcher/installer/localization source. Raw .gb/.gbc ROMs, BIOS images, APK/EXE/DLL outputs, signing keys, SDK binaries, build caches and .git directories are excluded. License gaps are recorded in the release Supply-Chain/ folder; this archive is not a blanket relicensing of upstream or Nintendo-derived content.
 
@@ -27,3 +27,5 @@ Copy the exact privately supplied ROM to gbrecompiled/output/<game>/android/app/
 ## Completeness and boundaries
 
 source-files.sha256 lists every included file. A relocated native CMake build is used to check the current snapshot layout. Hardware SDKs, graphics-driver libraries and exact source provenance for legacy ANGLE/GCC binaries remain external requirements; they are not presented as reproducible here. Do not add ROMs or private keys when redistributing the ROM-free source archive.
+
+Release 2.3 adds features/save_transfer.cpp and save_transfer.h. Windows links comdlg32 for Unicode system file dialogs. Android document-picker code is in GameActivity.java, with a queued MobileBridge request processed on the runtime host thread.

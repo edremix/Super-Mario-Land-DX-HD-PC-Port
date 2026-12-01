@@ -1,4 +1,8 @@
-# Changes through Release 2.2
+# Changes through Release 2.3
+
+## 2.3
+
+Added the visible Save games section, system file pickers, checkpoint export/import, automatic recovery backups and Android backup export. Land 2 also supports battery .sav export/import and an in-process reboot after import. Load operations validate input before replacing live state; backup failure cancels import. Existing data locations, Android package IDs and signing identity are preserved.
 
 ## 2.2
 
