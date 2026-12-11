@@ -19,7 +19,8 @@ def main():
         if not (args.payload/name).is_file():parser.error('Missing payload file: '+name)
     for path in args.payload.rglob('*'):
         if path.is_symlink():parser.error('Links are not accepted in payloads: '+str(path))
-        if path.name.lower()=='recompdata' or path.suffix.lower() in {'.gb','.gbc','.srm','.sav','.state','.smlsave','.apk','.msi','.zip'} or (path.suffix.lower()=='.exe' and path.name not in {game+'.exe','Launch.exe'}):
+        writable_root=path.parent==args.payload and path.name.lower() in {'imgui.ini','runtime_prefs.ini','keybinds.ini','spieloptionen.ini','ui_language.ini','game.log'}
+        if writable_root or path.name.lower()=='recompdata' or re.search(r'\.state\d*$',path.name,re.I) or path.suffix.lower() in {'.gb','.gbc','.srm','.sav','.rtc','.smlsave','.apk','.msi','.zip'} or (path.suffix.lower()=='.exe' and path.name not in {game+'.exe','Launch.exe'}):
             parser.error('Payload contains game data, an installer/archive or an unexpected program: '+str(path))
     args.output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='portable-build-',dir=args.output) as scratch:

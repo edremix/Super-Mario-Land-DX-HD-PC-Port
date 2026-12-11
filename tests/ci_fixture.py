@@ -11,7 +11,7 @@ config=re.sub(r'(#define ROM_SHA256(?:_W)? (?:L)?")[0-9a-f]{64}',lambda m:m[1]+h
 (base/'game_config.h').write_text(config)
 # Copy beside the synthetic config: quoted includes resolve to the test identity.
 (base/'launcher.cpp').write_bytes((root/'launcher/launcher.cpp').read_bytes())
-subprocess.run(['cl','/nologo','/std:c++17','/EHsc','/MT','/O2',str(base/'launcher.cpp'),'/Fe'+str(base/'Launch.exe'),'/Fo'+str(base/'launcher.obj'),'/link','/SUBSYSTEM:WINDOWS','shell32.lib','bcrypt.lib'],check=True)
+subprocess.run(['cl','/nologo','/std:c++17','/EHsc','/MT','/O2',str(base/'launcher.cpp'),'/Fe'+str(base/'Launch.exe'),'/Fo'+str(base/'launcher.obj'),'/link','/SUBSYSTEM:WINDOWS','shell32.lib','bcrypt.lib','user32.lib'],check=True)
 subprocess.run(['cl','/nologo','/std:c++17','/EHsc','/MT','/O2',str(root/'tests/launcher_probe.cpp'),'/Fe'+str(base/'probe.exe'),'/Fo'+str(base/'probe.obj')],check=True)
 with zipfile.ZipFile(base/'fixture.zip','w') as archive:
     archive.write(base/'Launch.exe','Launch.exe');archive.write(base/'probe.exe',game+'.exe')
