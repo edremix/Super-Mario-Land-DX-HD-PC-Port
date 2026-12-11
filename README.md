@@ -1,5 +1,13 @@
 # Super Mario Land DX HD PC-Port — Release 2.3.1
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
+## RecompLauncher support (2.3.2 portable package)
+
+Install the **Windows x64 portable ZIP**, then choose your exact matching DX ROM in Easy Setup. No installer, administrator access, ROM download or build tools are needed to play. See [RecompLauncher setup](RECOMPLAUNCHER.md) and [ROM identity](ROM-CHECKSUMS.md).
+
+The manifest provides verified-copy recognition, automatic ROM import, display/language settings, save backups and logs. Support is Windows-only; Linux, Proton, Steam Deck and the RecompLauncher Android app have not been tested. Existing ROM-containing Android APKs remain excluded.
+
 **Super Mario Land DX GBC PC-Port by edremix**
 
 A Windows x64 port built with static recompilation, sharp presentation of the original GBC pixel graphics, configurable controls, cheats, rewind and fast-forward. **Bring your own exact matching DX ROM. No ROM is included in the public downloads.**

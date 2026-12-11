@@ -1,5 +1,13 @@
 # Changes through Release 2.3.1
 
+## 2.3.2 (unreleased) — RecompLauncher portable integration
+
+- ROM-free Windows x64 portable ZIP with a top-level recomplauncher.json.
+- Optional --game, --data-dir and windowless --prepare launcher modes; exact SHA-256 validation, atomic ROM import and cancellation recovery.
+- RecompLauncher settings for window mode, aspect and menu language; declared save/checkpoint backup paths and logs.
+- Under RecompLauncher all data lives in recompdata; existing standalone user data is not automatically copied. Use the existing save import/export UI to transfer progress.
+- Gameplay, graphics, save formats and launching without the new options are unchanged.
+
 ## 2.3.1
 
 Fixed the first-game exclusion of raw SRAM import/export. Added .srm selection, recognition of padded/mirrored 2-KB SRAM, and a clear no-progress message for erased FF files. The second game remains 2.3.
