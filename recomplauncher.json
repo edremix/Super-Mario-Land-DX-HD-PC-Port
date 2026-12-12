@@ -1,0 +1,199 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Super Mario Land DX HD PC-Port",
+  "repo": "edremix/Super-Mario-Land-DX-HD-PC-Port",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your exact Super Mario Land DX ROM (.gbc)",
+      "help": "Use the DX ROM matching ROM-CHECKSUMS.md; the original monochrome release and other DX revisions do not match.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gbc",
+            "gb"
+          ]
+        }
+      ],
+      "dumps": [
+        {
+          "name": "Super Mario Land DX (project SHA-256 verified)",
+          "size": 131072,
+          "crc32": "6862d7f8"
+        }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "Launch.exe"
+    ],
+    "args": [
+      "--data-dir={data}"
+    ]
+  },
+  "prepare": {
+    "program": [
+      "Launch.exe"
+    ],
+    "args": [
+      "--prepare",
+      "--game={input:game}",
+      "--data-dir={data}"
+    ],
+    "label": "Verify and import your DX ROM",
+    "done": [
+      "{data}/content/game.gbc"
+    ],
+    "keeps_copy": true
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/runtime_prefs.ini"
+        }
+      ]
+    },
+    {
+      "id": "aspect",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/spieloptionen.ini"
+        }
+      ]
+    },
+    {
+      "id": "language",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/ui_language.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen",
+      "label": "Window mode",
+      "choices": [
+        {
+          "label": "Fullscreen",
+          "set": {
+            "video.fullscreen": "1"
+          }
+        },
+        {
+          "label": "Windowed",
+          "set": {
+            "video.fullscreen": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "video.fullscreen": "1"
+      }
+    },
+    {
+      "id": "aspect",
+      "label": "Aspect ratio",
+      "in": "aspect",
+      "help": "4:3 and 16:9 stretch the original image.",
+      "choices": [
+        {
+          "label": "Original (10:9)",
+          "set": {
+            "aspect": "0"
+          }
+        },
+        {
+          "label": "4:3 (stretched)",
+          "set": {
+            "aspect": "1"
+          }
+        },
+        {
+          "label": "16:9 (stretched)",
+          "set": {
+            "aspect": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "aspect": "0"
+      }
+    },
+    {
+      "id": "language",
+      "label": "Menu language",
+      "in": "language",
+      "choices": [
+        {
+          "label": "English",
+          "set": {
+            "language": "en"
+          }
+        },
+        {
+          "label": "Deutsch",
+          "set": {
+            "language": "de"
+          }
+        }
+      ],
+      "defaults": {
+        "language": "en"
+      }
+    }
+  ],
+  "saves": [
+    "{data}/SML_DX.sav",
+    "{data}/SML_DX.rtc",
+    "{data}/SML_DX.state*",
+    "{data}/Save Backups",
+    "{data}/runtime_prefs.ini",
+    "{data}/spieloptionen.ini",
+    "{data}/ui_language.ini",
+    "{data}/keybinds.ini"
+  ],
+  "folders": {
+    "game": [
+      {
+        "path": "{data}/content"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}"
+      }
+    ],
+    "saves": [
+      {
+        "path": "{data}"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "data",
+      "label": "Open User Data",
+      "open": "saves"
+    }
+  ],
+  "exit_codes": {
+    "2": "The user-data folder could not be found.",
+    "3": "Cannot write user data. Check free space and folder permissions.",
+    "4": "The ROM is missing or does not match this port. Run Set Up again with the matching DX ROM.",
+    "5": "The game executable is missing. Reinstall this portable release.",
+    "6": "A bundled runtime library is missing. Reinstall this portable release.",
+    "7": "Windows could not start the game. Check your installation and security software."
+  },
+  "retroachievements": true
+}

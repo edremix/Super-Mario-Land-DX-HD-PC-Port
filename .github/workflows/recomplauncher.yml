@@ -1,0 +1,37 @@
+name: RecompLauncher integration
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Install schema validator
+        run: python -m pip install jsonschema
+      - name: Download official schema and validate the shipped profile
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-fixture | Out-Null
+          Invoke-WebRequest https://recomplauncher.com/schema/recomplauncher.json -OutFile ci-fixture/schema.json
+          python -c "import json,jsonschema; jsonschema.validate(json.load(open('recomplauncher.json')),json.load(open('ci-fixture/schema.json')))"
+      - name: Build launcher and test with synthetic data (no game ROM)
+        run: python tests/ci_fixture.py
+      - name: Build pinned achievements SDK tests (synthetic data only)
+        run: cmake -G Ninja -S achievements/source/features/third_party/RecompAchievements/sdk -B ci-achievements -DRL_ACH_TESTS=ON -DRL_ACH_RETROACHIEVEMENTS=ON
+      - name: Compile SDK tests
+        run: cmake --build ci-achievements
+      - name: Test rules, RetroAchievements mock server and reconnect
+        shell: pwsh
+        run: |
+          foreach ($test in @('test_rules','test_ra','test_reconnect_win')) {
+            & "./ci-achievements/$test.exe"
+            if ($LASTEXITCODE -ne 0) { throw "$test failed: $LASTEXITCODE" }
+          }
