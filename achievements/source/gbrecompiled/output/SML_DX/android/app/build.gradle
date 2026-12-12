@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+def sdl2SourceDir = providers.gradleProperty("SDL2_SOURCE_DIR").orNull ?: System.getenv("SDL2_SOURCE_DIR")
+if (!sdl2SourceDir) {
+    throw new GradleException("SDL2_SOURCE_DIR is required. Set the Gradle property or environment variable SDL2_SOURCE_DIR to an SDL2 source checkout.")
+}
+
+android {
+    namespace "io.gbrecompiled.sml_dx"
+    compileSdk 34
+    ndkVersion "26.3.11579264"
+
+    defaultConfig {
+        applicationId "io.gbrecompiled.sml_dx"
+        minSdk 24
+        targetSdk 34
+        versionCode 13
+        versionName "2.4.0"
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_STL=c++_shared", "-DSDL2_SOURCE_DIR=${sdl2SourceDir}"
+                abiFilters "arm64-v8a"
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+        }
+        release {
+            debuggable false
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("jni/CMakeLists.txt")
+            version "3.22.1"
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.exclude "**/*.gb", "**/*.gbc", "**/*.rom", "**/*.zip"
+            java.srcDirs += [file("${sdl2SourceDir}/android-project/app/src/main/java")]
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}

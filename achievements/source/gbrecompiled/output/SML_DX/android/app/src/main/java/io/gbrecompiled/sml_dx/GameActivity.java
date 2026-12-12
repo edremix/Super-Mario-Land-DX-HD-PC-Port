@@ -43,7 +43,8 @@ public final class GameActivity extends SDLActivity implements InputManager.Inpu
     @Override protected void onCreate(Bundle state) {
         try {
             File rom=new File(getFilesDir(),"game.gbc");
-            copyAsset("game.gbc",rom);
+            // The import launcher verified this private copy before SDL starts.
+            if (!rom.isFile()) throw new IOException("Import the matching ROM first.");
             configurePixelGraphics();configureFeatureControls();
             Os.setenv("SML_UI_DENSITY",Float.toString(getResources().getDisplayMetrics().scaledDensity),true);
             Os.setenv("GBRECOMP_STATE_DIR",getFilesDir().getAbsolutePath(),true);

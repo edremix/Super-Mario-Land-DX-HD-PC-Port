@@ -1,5 +1,10 @@
 # Super Mario Land DX HD PC-Port — Release 2.3.1
 
+## Android 2.4.0 — ROM-free
+
+The public arm64 APK is now included in [release v2.4.0](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.4.0). On first start, select your own matching DX .gbc file; the import launcher verifies its size and SHA-256 before starting SDL. A valid existing private ROM is reused. Cancelled or invalid imports preserve existing data. VersionCode 13 retains the package ID and uses verified signing-key rotation for upgrades. See [Android installation and setup](Android-Setup-2.4.0.md), including exact ROM revisions and remaining device tests. For matching Android sources use the additional Android-ROM-free-Source ZIP attached to the release. The initial v2.4.0 tag/source archive predates this Android addition; the source overlay on main and the additional full source snapshot contain the importer. ROM-containing PRIVATE APKs remain excluded.
+
+
 ## Achievement integration — 2.4.0 candidate
 
 Both Recomp Achievements and optional RetroAchievements Casual support are integrated. Open **Achievements** in the game settings (Android: Menu → Achievements). Cheats, rewind, fast-forward and imports have explicit fairness handling. Four independently authored Recomp goals are supplied as draft lists; they are not yet published on RecompLauncher. See [setup, verification and remaining tests](ACHIEVEMENTS.md).

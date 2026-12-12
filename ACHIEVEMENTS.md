@@ -10,9 +10,9 @@ RetroAchievements is optional and disabled by default, except when the player pr
 
 ## Android
 
-Open **Menu → Achievements**. The larger native dialog provides sign-in, sign-out, disable and achievement-list controls. Network requests run on worker threads through an HTTPS-only adapter; status updates and requests are passed to the game thread. Native notifications are shown as Android toasts. The app needs INTERNET permission for the local RecompLauncher channel and RetroAchievements HTTPS requests.
+Public ROM-free arm64 APKs are now attached to release 2.4.0 (versionCode 13). The first-start import launcher validates the player's exact DX ROM and copies it into private storage before SDL starts; an already installed valid ROM is reused. Package IDs stay the same, and production-key rotation preserves upgrade signing continuity. See [Android-Setup-2.4.0.md](Android-Setup-2.4.0.md) for supported revisions, signatures and test limits. The older ROM-containing PRIVATE APKs remain excluded from public downloads.
 
-Existing local APKs still contain the user's ROM and are PRIVATE. They must not be uploaded to GitHub. They retain the package IDs, use versionCode 12 and must retain the previous signing certificate. Physical-device sign-in, notifications and controller navigation need user testing; successful APK compilation alone does not verify them.
+Open **Menu → Achievements** for the native RetroAchievements account/list dialog. HTTPS requests run on worker threads; credentials and account tokens are excluded from release archives and Android backups. Imported ROMs are also excluded from backups. Real-device installation, first-start UI, provider cancellation and real-account awards remain unverified. Successful builds, host importer tests and certificate-lineage checks do not replace device testing.
 
 ## Supported original RetroAchievements sets
 

@@ -35,3 +35,9 @@ jobs:
             & "./ci-achievements/$test.exe"
             if ($LASTEXITCODE -ne 0) { throw "$test failed: $LASTEXITCODE" }
           }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test Android ROM import and launcher configuration without game data
+        run: python android/test_rom_import.py
