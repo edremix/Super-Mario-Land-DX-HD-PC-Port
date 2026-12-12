@@ -26,3 +26,5 @@ Run `python package.py --help`. Supply a ROM-free payload folder (game executabl
 This integration targets the public Windows release. No Linux/macOS binaries or ROM-free Android APK are shipped, and no support is claimed for Proton, Steam Deck or Android cloud saves. RecompLauncher Developer-tab UI testing remains separate from the automated manifest/launcher checks. Recomp Achievements is not integrated.
 
 See [integration report and testing limits](RECOMPLAUNCHER-REPORT.md). This is an unreleased candidate; the older public installer downloads do not contain this integration.
+
+2.4.0 adds the optional RetroAchievements client and Recomp SDK. See ACHIEVEMENTS.md. Account tokens live under accounts/ and are deliberately not save/cloud backup entries.

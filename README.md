@@ -1,5 +1,11 @@
 # Super Mario Land DX HD PC-Port — Release 2.3.1
 
+## Achievement integration — 2.4.0 candidate
+
+Both Recomp Achievements and optional RetroAchievements Casual support are integrated. Open **Achievements** in the game settings (Android: Menu → Achievements). Cheats, rewind, fast-forward and imports have explicit fairness handling. Four independently authored Recomp goals are supplied as draft lists; they are not yet published on RecompLauncher. See [setup, verification and remaining tests](ACHIEVEMENTS.md).
+
+RetroAchievements support powered by RetroAchievements (retroachievements.org). No ROM, account token or password is included. This remains a draft candidate pending real-account/device testing and list publication; the current public release is unchanged.
+
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 ## RecompLauncher support (2.3.2 portable package)

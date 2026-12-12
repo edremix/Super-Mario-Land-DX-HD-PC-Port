@@ -24,3 +24,14 @@ jobs:
           python -c "import json,jsonschema; jsonschema.validate(json.load(open('recomplauncher.json')),json.load(open('ci-fixture/schema.json')))"
       - name: Build launcher and test with synthetic data (no game ROM)
         run: python tests/ci_fixture.py
+      - name: Build pinned achievements SDK tests (synthetic data only)
+        run: cmake -G Ninja -S achievements/source/features/third_party/RecompAchievements/sdk -B ci-achievements -DRL_ACH_TESTS=ON -DRL_ACH_RETROACHIEVEMENTS=ON
+      - name: Compile SDK tests
+        run: cmake --build ci-achievements
+      - name: Test rules, RetroAchievements mock server and reconnect
+        shell: pwsh
+        run: |
+          foreach ($test in @('test_rules','test_ra','test_reconnect_win')) {
+            & "./ci-achievements/$test.exe"
+            if ($LASTEXITCODE -ne 0) { throw "$test failed: $LASTEXITCODE" }
+          }

@@ -6,7 +6,7 @@ def main():
     parser.add_argument('--payload',type=pathlib.Path,required=True,help='Existing ROM-free game payload folder')
     parser.add_argument('--compiler-bin',type=pathlib.Path,required=True,help='LLVM-MinGW bin folder')
     parser.add_argument('--output',type=pathlib.Path,required=True)
-    parser.add_argument('--version',default='2.3.2')
+    parser.add_argument('--version',default='2.4.0')
     args=parser.parse_args();root=pathlib.Path(__file__).resolve().parent
     manifest=json.loads((root/'recomplauncher.json').read_text())
     config=(root/'launcher/game_config.h').read_text()
@@ -26,7 +26,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='portable-build-',dir=args.output) as scratch:
         stage=pathlib.Path(scratch)/'payload';shutil.copytree(args.payload,stage)
         # Installed defaults only; never ship writable player data.
-        for name in ['recomplauncher.json','RECOMPLAUNCHER.md','RECOMPLAUNCHER-REPORT.md','ROM-CHECKSUMS.md','CHANGELOG.md']:
+        for name in ['recomplauncher.json','RECOMPLAUNCHER.md','RECOMPLAUNCHER-REPORT.md','ACHIEVEMENTS.md','ROM-CHECKSUMS.md','CHANGELOG.md']:
             shutil.copy2(root/name,stage/name)
         notices=root/'docs/Licenses'
         if not notices.is_dir():parser.error('Keep docs/Licenses from the public repository beside this script')

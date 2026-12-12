@@ -1,3 +1,7 @@
+# Historical 2.3.2 integration report
+
+This report records the earlier launcher-only work. Its achievement-related limitations are superseded by ACHIEVEMENTS.md in the 2.4.0 candidate.
+
 # RecompLauncher integration report
 
 ## What I added

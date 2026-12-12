@@ -194,5 +194,6 @@
     "5": "The game executable is missing. Reinstall this portable release.",
     "6": "A bundled runtime library is missing. Reinstall this portable release.",
     "7": "Windows could not start the game. Check your installation and security software."
-  }
+  },
+  "retroachievements": true
 }

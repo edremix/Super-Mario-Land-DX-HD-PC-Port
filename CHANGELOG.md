@@ -1,5 +1,13 @@
 # Changes through Release 2.3.1
 
+## 2.4.0 (unreleased) — Achievements
+
+- Recomp Achievements SDK with a read-only GB/CGB memory bridge and independently authored draft event lists.
+- Optional RetroAchievements sign-in, original supported DX sets in Casual mode, achievement list and notifications.
+- Completed-frame ticking, paused network polling, sticky cheat/debug hold, Casual marking for rewind/import/fast-forward, and checkpointed partial rule progress.
+- Windows controls and a native Android achievement dialog/HTTPS bridge; account folders excluded from save/cloud backups.
+- Both real games triggered their first own coin achievement in headless input-driven tests. Real-account/device and full-playthrough tests remain outstanding.
+
 ## 2.3.2 (unreleased) — RecompLauncher portable integration
 
 - ROM-free Windows x64 portable ZIP with a top-level recomplauncher.json.

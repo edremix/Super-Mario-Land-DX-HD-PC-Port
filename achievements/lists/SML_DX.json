@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "source": "events",
+  "console": "gb",
+  "copies": [
+    "sha1:7d95107c45d4f33649324da2e8a3c8ddb10cda5e"
+  ],
+  "versions": ">=2.4.0 <2.5.0",
+  "achievements": [
+    {
+      "id": 1,
+      "title": "A Coin for the Journey",
+      "description": "Collect a coin during live, non-demo gameplay with cheats off.",
+      "points": 5,
+      "event": "coin_found",
+      "icon": "coins:gold"
+    },
+    {
+      "id": 2,
+      "title": "Ten Along the Way",
+      "description": "Collect ten coins across live gameplay in this timeline.",
+      "points": 10,
+      "event": "ten_live_coins",
+      "icon": "gem:green"
+    },
+    {
+      "id": 3,
+      "title": "Pocketful of Adventure",
+      "description": "Collect twenty-five coins across live gameplay in this timeline.",
+      "points": 25,
+      "event": "twentyfive_live_coins",
+      "icon": "star:blue"
+    },
+    {
+      "id": 4,
+      "title": "The Journey Home",
+      "description": "Reach the ending through a live ending-state transition.",
+      "points": 50,
+      "event": "ending_reached",
+      "type": "win",
+      "icon": "flag:purple"
+    }
+  ]
+}
