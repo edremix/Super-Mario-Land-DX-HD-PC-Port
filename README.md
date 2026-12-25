@@ -1,23 +1,28 @@
-# Super Mario Land DX HD PC-Port — Release 2.3.1
+# Super Mario Land DX HD PC-Port — Windows 2.4.2 / Android 2.4.1
 
-## Android 2.4.0 — ROM-free
+## Current downloads
 
-The public arm64 APK is now included in [release v2.4.0](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.4.0). On first start, select your own matching DX .gbc file; the import launcher verifies its size and SHA-256 before starting SDL. A valid existing private ROM is reused. Cancelled or invalid imports preserve existing data. VersionCode 13 retains the package ID and uses verified signing-key rotation for upgrades. See [Android installation and setup](Android-Setup-2.4.0.md), including exact ROM revisions and remaining device tests. For matching Android sources use the additional Android-ROM-free-Source ZIP attached to the release. The initial v2.4.0 tag/source archive predates this Android addition; the source overlay on main and the additional full source snapshot contain the importer. ROM-containing PRIVATE APKs remain excluded.
+The [v2.4.2 release](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.4.2) includes both ROM-free platform packages:
 
+- Windows x64: `Super-Mario-Land-DX-HD-PC-Port-2.4.2-Windows-x64-Portable.zip`. Extract the entire archive and run `Launch.exe`, or install through RecompLauncher Easy Setup. The updated Settings launcher defaults 4× fast forward to off.
+- Android ARM64: `Super-Mario-Land-DX-HD-PC-Port-2.4.1-Android-arm64-ROM-free.apk` (app version 2.4.1, versionCode 14, unchanged in v2.4.2). Install over the compatible existing app; do not uninstall or clear app data. On first start, select your own matching DX .gbc file. The import launcher verifies its size and SHA-256, preserves existing data on cancellation or rejection, and reuses a valid retained ROM.
+- Verify both packages with `SHA256SUMS-Release-2.4.2.txt` from the same release. The [v2.4.1 release](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.4.1) includes the matching Android setup guide and Android ROM-free source snapshot. Earlier ROM-containing private APKs remain excluded.
 
-## Achievement integration — 2.4.0 candidate
+Windows 2.4.1 introduced a ten-slot save-state panel with slot status, timestamps and gameplay previews. F5 saves and F8 loads the selected slot. Save-file import/export remains a separate function.
+
+## Achievement integration (since 2.4.0)
 
 Both Recomp Achievements and optional RetroAchievements Casual support are integrated. Open **Achievements** in the game settings (Android: Menu → Achievements). Cheats, rewind, fast-forward and imports have explicit fairness handling. Four independently authored Recomp goals are supplied as draft lists; they are not yet published on RecompLauncher. See [setup, verification and remaining tests](ACHIEVEMENTS.md).
 
-RetroAchievements support powered by RetroAchievements (retroachievements.org). No ROM, account token or password is included. This remains a draft candidate pending real-account/device testing and list publication; the current public release is unchanged.
+RetroAchievements support powered by RetroAchievements (retroachievements.org). No ROM, account token or password is included. The integration is published in the ROM-free builds; real-account/device testing and hosted Recomp Achievements list publication remain unconfirmed.
 
-<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+<a href="https://recomplauncher.com/game/super-mario-land-dx-hd-pc-port"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## RecompLauncher support (2.3.2 portable package)
+## RecompLauncher support — current Windows portable build
 
 Install the **Windows x64 portable ZIP**, then choose your exact matching DX ROM in Easy Setup. No installer, administrator access, ROM download or build tools are needed to play. See [RecompLauncher setup](RECOMPLAUNCHER.md) and [ROM identity](ROM-CHECKSUMS.md).
 
-The manifest provides verified-copy recognition, automatic ROM import, display/language settings, save backups and logs. Support is Windows-only; Linux, Proton, Steam Deck and the RecompLauncher Android app have not been tested. Existing ROM-containing Android APKs remain excluded.
+The manifest provides verified-copy recognition, automatic ROM import, display/language settings, save backups and logs. The desktop manifest targets Windows. Linux, Proton, Steam Deck and the RecompLauncher Android integration have not been verified. A separate public Android APK is available. Existing ROM-containing Android APKs remain excluded.
 
 **Super Mario Land DX GBC PC-Port by edremix**
 
@@ -27,7 +32,7 @@ A Windows x64 port built with static recompilation, sharp presentation of the or
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/J3J51IXR7B)
 
-[Download Release 2.3.1](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.3.1) · [Installation](docs/INSTALLATION.md) · [Setup and controls](docs/SETUP.md) · [Changes](CHANGELOG.md)
+[Download current release 2.4.2](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.4.2) · [Installation](docs/INSTALLATION.md) · [Setup and controls](docs/SETUP.md) · [Changes](CHANGELOG.md)
 
 ![Original-aspect Windows gameplay](screenshots/01-original-gameplay.png)
 
@@ -61,7 +66,7 @@ The original 160 × 144 pixel image is scaled for modern displays with a sharp p
 - Individually selectable cheats: Keep 99 lives, Freeze timer and Keep 99 coins. Cheats start disabled. Timer cheats are restricted to gameplay to let completion sequences proceed.
 - In-memory rewind history (up to approximately 30 seconds, depending on runtime behavior), a one-second rewind action, hold-to-fast-forward at about 2.5× and a 4× menu option.
 - English and German application menus with saved language preference. This does not translate the original game's text.
-- A per-user installer, standalone launcher, ROM selection and SHA-256 validation, separate persistent user data, English installation/setup guides, dependency notices and release checksums.
+- Earlier per-user installer, current standalone portable launcher, ROM selection and SHA-256 validation, separate persistent user data, English installation/setup guides, dependency notices and release checksums.
 - App icons based on the supplied original-style cover artwork. Original game and cover artwork authorship remains with its respective owners.
 
 ## Screenshots
@@ -78,7 +83,7 @@ These are real Windows captures from Release 2.2 (the earlier interface, before 
 
 The local Android edition received a compact pause menu, larger touch targets, portrait/landscape/automatic orientation, separately saved draggable touch layouts, button size/opacity settings and a toolbar toggle to hide/show controls without opening a menu. A direct Android controller input path handles digital buttons and analog axes, mapping and input tests, deadzones, and release of held input on disconnect or focus loss. Bluetooth testing was reported successful with a GameSir G8 Plus on the user's Samsung device. Android also supports original aspect and stretched fullscreen, cheats, rewind and fast-forward.
 
-**This public release distributes Windows ROM-free packages only.** Existing Android APKs contain a ROM and are excluded. No ROM-free Android APK is offered here.
+**The current public release includes the ROM-free Windows portable ZIP and Android ARM64 APK.** Only earlier private ROM-containing builds remain excluded.
 
 ## Known limits and testing
 

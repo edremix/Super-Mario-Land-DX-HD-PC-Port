@@ -1,6 +1,16 @@
-# Changes through Release 2.3.1
+# Changelog
 
-## 2.4.0 (unreleased) — Achievements
+## 2.4.2 — Windows Settings launcher
+
+- Windows portable build updated; 4× fast forward defaults to off.
+- Android package remains 2.4.1 (already defaults to off); both packages attached to v2.4.2.
+
+## 2.4.1 — Windows + Android
+
+- Windows ten-slot save-state panel with timestamps, previews and F5/F8 for the selected slot.
+- Android ROM-free APK versionCode 14, existing app ID and signing lineage retained.
+
+## 2.4.0 — Achievements and ROM-free Android
 
 - Recomp Achievements SDK with a read-only GB/CGB memory bridge and independently authored draft event lists.
 - Optional RetroAchievements sign-in, original supported DX sets in Casual mode, achievement list and notifications.
@@ -8,7 +18,7 @@
 - Windows controls and a native Android achievement dialog/HTTPS bridge; account folders excluded from save/cloud backups.
 - Both real games triggered their first own coin achievement in headless input-driven tests. Real-account/device and full-playthrough tests remain outstanding.
 
-## 2.3.2 (unreleased) — RecompLauncher portable integration
+## 2.3.2 (development milestone, shipped in 2.4.0) — RecompLauncher portable integration
 
 - ROM-free Windows x64 portable ZIP with a top-level recomplauncher.json.
 - Optional --game, --data-dir and windowless --prepare launcher modes; exact SHA-256 validation, atomic ROM import and cancellation recovery.

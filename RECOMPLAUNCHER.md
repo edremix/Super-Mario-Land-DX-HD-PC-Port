@@ -1,6 +1,6 @@
 # RecompLauncher setup
 
-1. Install the Windows x64 portable ZIP, not the older installer ZIP.
+1. Install the Windows x64 portable ZIP from [v2.4.2](https://github.com/edremix/Super-Mario-Land-DX-HD-PC-Port/releases/tag/v2.4.2), not the older installer ZIP.
 2. Select your matching DX .gbc ROM in Easy Setup (see ROM-CHECKSUMS.md).
 3. Setup verifies its SHA-256 and copies it into recompdata/content/game.gbc. The source can then be moved or removed. Updates reuse this verified copy; no network fetch is performed.
 4. Choose window mode, aspect and menu language on the launcher page, then press Play.
@@ -23,8 +23,8 @@ Unzip to a writable folder. Copy your exact matching ROM next to Launch.exe as g
 
 Run `python package.py --help`. Supply a ROM-free payload folder (game executable, bundled DLLs, defaults, documentation and notices) and an LLVM-MinGW compiler bin folder. The script rebuilds Launch.exe and writes one Windows-x64-Portable.zip, with recomplauncher.json next to Launch.exe and preserved dependency notices. It rejects game ROMs, saves and nested installers and never includes recompdata. Python and the compiler are maintainer tools only.
 
-This integration targets the public Windows release. No Linux/macOS binaries or ROM-free Android APK are shipped, and no support is claimed for Proton, Steam Deck or Android cloud saves. RecompLauncher Developer-tab UI testing remains separate from the automated manifest/launcher checks. Recomp Achievements is not integrated.
+The desktop integration targets Windows; an Android ROM-free ARM64 APK (app 2.4.1) is included in the joint release. No Linux/macOS builds or support for Proton, Steam Deck or Android cloud saves is claimed. Recomp Achievements integration and optional RetroAchievements Casual support shipped in 2.4.0; hosted list activation and real-account checks remain unconfirmed. RecompLauncher Developer-tab UI testing remains separate from automated checks.
 
-See [integration report and testing limits](RECOMPLAUNCHER-REPORT.md). This is an unreleased candidate; the older public installer downloads do not contain this integration.
+See [integration report and testing limits](RECOMPLAUNCHER-REPORT.md). The current portable release contains this integration; older 2.3-series installer downloads do not.
 
 2.4.0 adds the optional RetroAchievements client and Recomp SDK. See ACHIEVEMENTS.md. Account tokens live under accounts/ and are deliberately not save/cloud backup entries.
