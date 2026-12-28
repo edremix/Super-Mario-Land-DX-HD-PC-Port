@@ -4,6 +4,7 @@
 #define _UNICODE
 #include <windows.h>
 #include <shlobj.h>
+#include <commdlg.h>
 #include <bcrypt.h>
 #include <string>
 #include <vector>
@@ -34,6 +35,8 @@ static void error(const std::wstring& original) {if(managed){
  {L"The user-data folder could not be found.",L"Der Benutzerdatenordner wurde nicht gefunden."},
  {L"The user-data folder could not be created:",L"Der Benutzerdatenordner konnte nicht erstellt werden:"},
  {L"The required DX ROM is missing or does not match this port.",L"Die erforderliche DX-ROM fehlt oder passt nicht zu diesem Port."},
+ {L"The selected file is not the supported DX ROM. Select the exact version listed in ROM-CHECKSUMS.md.",L"Die ausgewählte Datei ist nicht die unterstützte DX-ROM. Wähle die exakte Version aus ROM-CHECKSUMS.md."},
+ {L"The ROM could not be imported into the user-data folder.",L"Die ROM konnte nicht in den Benutzerdatenordner importiert werden."},
  {L"Run the installer again and select the exact ROM listed in Installation.html.",L"Starte die Installation erneut und waehle die in Installation.html genannte ROM."},
  {L"Expected SHA-256:",L"Erwarteter SHA-256:"},
  {L"The game executable is missing. Reinstall the application.",L"Die Spieldatei fehlt. Installiere die Anwendung erneut."},
@@ -81,7 +84,8 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,LPWSTR,int) {
     if(data.empty()){wchar_t base[MAX_PATH];if(FAILED(SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA|CSIDL_FLAG_CREATE,nullptr,SHGFP_TYPE_CURRENT,base))){error(L"The user-data folder could not be found.");return 2;}data=std::wstring(base)+L"\\edremix\\"+GAME_ID;}
     data=absolute(data);
     {HANDLE f=CreateFileW((data+L"\\ui_language.ini").c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);if(f!=INVALID_HANDLE_VALUE){char text[128]={};DWORD n=0;if(ReadFile(f,text,127,&n,nullptr))german=std::string(text,n).find("language=de")!=std::string::npos;CloseHandle(f);}}
-    if(!directory(data)||!directory(data+L"\\cheats\\"+GAME_ID)){error(L"The user-data folder could not be created:\n"+data);return 3;}
+    if(!directory(data)||!directory(data+L"\\cheats\\"+GAME_ID)||!directory(data+L"\\borders")){error(L"The user-data folder could not be created:\n"+data);return 3;}
+    CopyFileW((app+L"\\borders\\gameboy-color-frame.png").c_str(),(data+L"\\borders\\gameboy-color-frame.png").c_str(),TRUE);
     for(const wchar_t* file:{L"runtime_prefs.ini",L"keybinds.ini"})CopyFileW((app+L"\\defaults\\"+file).c_str(),(data+L"\\"+file).c_str(),TRUE);
     CopyFileW((app+L"\\defaults\\spiel.cht").c_str(),(data+L"\\cheats\\"+GAME_ID+L"\\spiel.cht").c_str(),TRUE);
     if(open_data){ShellExecuteW(nullptr,L"open",data.c_str(),nullptr,nullptr,SW_SHOWNORMAL);return 0;}
@@ -103,6 +107,31 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,LPWSTR,int) {
         output("progress 1 ROM ready\n");return 0;
     }
     std::wstring rom=game.empty() ? (portable ? kept : app+L"\\game.gbc") : game;
+    if(!prepare && game.empty() && sha256(rom)!=ROM_SHA256) {
+        wchar_t selected[32768]={};
+        OPENFILENAMEW dialog={sizeof(dialog)};
+        dialog.hwndOwner=nullptr;
+        dialog.lpstrFilter=L"Game Boy Color ROM (*.gbc;*.gb;*.rom)\0*.gbc;*.gb;*.rom\0All files (*.*)\0*.*\0\0";
+        dialog.lpstrFile=selected;
+        dialog.nMaxFile=(DWORD)(sizeof(selected)/sizeof(selected[0]));
+        dialog.lpstrTitle=L"Select your matching DX ROM";
+        dialog.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_HIDEREADONLY;
+        if(!GetOpenFileNameW(&dialog)) {
+            if(CommDlgExtendedError()) error(L"The ROM selection dialog could not be opened.");
+            return 0;
+        }
+        std::wstring selected_rom=absolute(selected);
+        if(sha256(selected_rom)!=ROM_SHA256) {
+            error(L"The selected file is not the supported DX ROM. Select the exact version listed in ROM-CHECKSUMS.md.");
+            return 4;
+        }
+        if(_wcsicmp(selected_rom.c_str(),absolute(kept).c_str())!=0 &&
+           (!directory(data+L"\\content") || !CopyFileW(selected_rom.c_str(),kept.c_str(),FALSE))) {
+            error(L"The ROM could not be imported into the user-data folder.");
+            return 3;
+        }
+        rom=kept;
+    }
     if(sha256(rom)!=ROM_SHA256){error(L"The required DX ROM is missing or does not match this port.\n\nFor the portable package, copy your matching ROM beside Launch.exe as game.gbc, or pass --game=<path>. In RecompLauncher, run Set Up again.\n\nExpected SHA-256:\n"+std::wstring(ROM_SHA256_W));return 4;}
     if(!exists(app+L"\\"+GAME_ID+L".exe")){error(L"The game executable is missing. Reinstall the application.");return 5;}
     for(const wchar_t* dll:{L"SDL2.dll",L"libc++.dll",L"libunwind.dll",L"libwinpthread-1.dll",L"libEGL.dll",L"libGLESv2.dll",L"zlib1.dll",L"libgcc_s_seh-1.dll",L"libstdc++-6.dll"})if(!exists(app+L"\\"+dll)){error(std::wstring(L"A runtime dependency is missing: ")+dll+L"\nReinstall the application.");return 6;}
@@ -124,4 +153,5 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,LPWSTR,int) {
     if(code)error(L"The game stopped with an error. Details are saved in:\n"+data+L"\\Game.log");
     return (int)code;
 }
+
 
