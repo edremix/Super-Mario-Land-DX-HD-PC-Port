@@ -19,3 +19,7 @@ This source layer is for the game's own launcher, runtime changes, achievement/s
 ## Reproducibility boundary
 
 Launcher sources compile with the pinned local LLVM-MinGW toolchain. The full game and Android build is not reproducible from this Git repository alone because it intentionally omits the player's ROM and resulting generated code, and some external Windows runtime binaries lack exact source-build provenance. The source chain identifies the public generator/runtime bases and all project-authored overlay sources; it does not claim that a ROM-free checkout can build the final game executable by itself.
+
+## Verification record
+
+For this source-chain change, the PowerShell scripts parse successfully, the Android feature-include rewrite was exercised against the generated CMake line, the common runtime patch passes `git apply --check` against the pinned clean source snapshot, and both launcher sources were compiled locally with LLVM-MinGW. The Python integration-test files pass syntax compilation. The end-to-end package test was not run because the available Python 3.12 environment lacks `jsonschema`; a clean generated native build, Android SDK/device install, and a fresh full gameplay/update regression were not run for this source branch. No successful full-build claim is made.
