@@ -1,4 +1,3 @@
-Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 # Super Mario Land DX — public source and build chain
 
 This repository contains the Windows launcher sources, Android host-app source overlay, and common runtime patch used by this port. It does not contain a ROM or generated guest source. To build the game, provide your exact matching ROM locally and generate the guest project into an ignored directory.
@@ -14,7 +13,7 @@ This repository contains the Windows launcher sources, Android host-app source o
 ## Build outline
 
 1. Check out the exact recompiler commit and initialize `rbengine` at its pinned SHA. Apply `source-build/Apply-EngineOverlay.ps1` to a clean checkout.
-2. Build the recompiler with CMake and Ninja. Keep all generated projects outside this Git checkout.
+2. Run `source-build/Build-Recompiler.ps1 -EngineRoot <checkout>` to build the pinned recompiler with CMake and Ninja. Keep all generated projects outside this Git checkout.
 3. Run `source-build/Generate-Project.ps1 -Game SML_DX -EngineRoot <checkout> -RomPath <your exact DX ROM> -OutputRoot <ignored build folder>`. The script checks ROM size and SHA-256, writes a local-only TOML file, and runs the pinned generator with `configs/SML_DX_dispatch.toml`.
 4. Build Windows with `source-build/Build-Windows.ps1` and your local LLVM-MinGW, SDL2, zlib and ANGLE/GLES paths. Build Android with `source-build/Build-Android.ps1` and your local JDK/SDK/NDK/SDL2 paths. Android signing keys remain local.
 5. Apply the Android host source overlay from `android-overlay/SML_DX/` after generation. The overlay contains the ROM import screen, UI/input glue and game activity; it contains no generated guest C.
