@@ -1,0 +1,32 @@
+# Source, license and artifact provenance
+
+## Public source chain
+
+| Component | Exact source | Notes |
+| --- | --- | --- |
+| GB recompiler | [`mstan/gbrecompiled@743f52e73ec5cc90478b3591632406ac7764b45c`](https://github.com/mstan/gbrecompiled/tree/743f52e73ec5cc90478b3591632406ac7764b45c) | Project generator and upstream runtime tree. |
+| Runtime dependency | [`RetroPortingToolKit/rbengine@28a2a472986a7d692d0378a22e756b0936413507`](https://github.com/RetroPortingToolKit/rbengine/tree/28a2a472986a7d692d0378a22e756b0936413507) | Declared submodule revision. |
+| Port runtime overlay | [`source-build/patches/gbrecompiled-runtime.patch`](source-build/patches/gbrecompiled-runtime.patch) and `source-build/runtime-additions/` | Project-authored common runtime changes, applied after the pinned upstream checkout. Patch SHA-256: `063BFBA714D160A490C39765D39570D4D5D3FB99722351A7B60F0B71029B1D86`. |
+| Port features | [`achievements/source/features`](achievements/source/features) | Project-authored achievements, save transfer and mobile bridge integration. RecompAchievements SDK provenance and license are recorded in its `third_party/RecompAchievements` directory. |
+| Launcher and settings | [`launcher/`](launcher) | Project-authored Windows launcher/settings source. |
+| Android host overlay | [`android-overlay/SML_DX/`](android-overlay/SML_DX) | Project-authored Android host/activity and ROM-import glue. |
+| Game-specific dispatch metadata | [`source-build/configs/SML_DX_dispatch.toml`](source-build/configs/SML_DX_dispatch.toml) | Small runtime-confirmed dispatch seed list; no machine code or ROM bytes. |
+
+The build scripts pin CMake 4.4.5, Ninja, LLVM-MinGW 20261104-ucrt-x86_64, SDL2 commit `5d249570393f7a37e037abf22cd6012a4cc56a71`, zlib commit `51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf`, JDK 17, Gradle 8.7, Android build tools 34 and NDK `26.3.11579264`. Toolchain acquisition and the exact binary hashes for all external SDK/toolchain downloads are not yet locked by this source repository.
+
+## License and origin review
+
+- The project-authored launcher, runtime patch, Android host overlay, feature integration and build scripts are included as source. Their individual files do not yet all carry SPDX identifiers or an explicit project license; that licensing gap is open.
+- The pinned upstream repositories and the bundled RecompAchievements/rcheevos/cJSON components retain their upstream license files. Check each component's included license before redistribution.
+- The origin/license of the legacy prebuilt Windows DLLs in old release ZIPs has not been fully established. The source branch does not contain those binaries and does not claim that they can currently be recreated byte-for-byte from the listed inputs.
+- No ROM, save file, generated game C/C++, compiled game executable, APK, SDK binary, or user-specific path is included in this source branch. The ROM hashes used by the local generator are documented separately in `ROM-CHECKSUMS.md`; the ROM itself remains user-supplied.
+
+## Existing release artifacts
+
+These are historical binaries; the new source branch is not their build commit. Do not treat the hashes as proof of a reproducible build until a clean build is tied to a source commit and its external toolchain manifest.
+
+| Existing release | Asset | SHA-256 | Source relationship |
+| --- | --- | --- | --- |
+| `v2.4.2` | `Super-Mario-Land-DX-HD-PC-Port-2.4.2-Windows-x64-Portable.zip` | `fab1457b31737999570eb5d88a9f637c819ef956358274260fbebaf2f6453f57` | Historical binary; not rebuilt from this source branch. |
+| `v2.4.2` | `Super-Mario-Land-DX-HD-PC-Port-2.4.1-Android-arm64-ROM-free.apk` | `5c36ebe5c0816002eb76e7642326a9ee400b483d4caddd48c667db9b183b29a3` | Historical binary; not rebuilt from this source branch. |
+
