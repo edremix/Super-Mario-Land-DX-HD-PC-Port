@@ -1,6 +1,6 @@
 # Super Mario Land DX — public source and build chain
 
-This repository contains the Windows launcher sources, Android host-app source overlay, and common runtime patch used by this port. It does not contain a ROM or generated guest source. To build the game, provide your exact matching ROM locally and generate the guest project into an ignored directory.
+This repository contains the Windows launcher sources, Android host-app source overlay, achievements/save-transfer feature module and common runtime patch used by this port. It does not contain a ROM or generated guest source. To build the game, provide your exact matching ROM locally and generate the guest project into an ignored directory.
 
 ## Pinned inputs
 
@@ -16,7 +16,7 @@ This repository contains the Windows launcher sources, Android host-app source o
 2. Run `source-build/Build-Recompiler.ps1 -EngineRoot <checkout>` to build the pinned recompiler with CMake and Ninja. Keep all generated projects outside this Git checkout.
 3. Run `source-build/Generate-Project.ps1 -Game SML_DX -EngineRoot <checkout> -RomPath <your exact DX ROM> -OutputRoot <ignored build folder>`. The script checks ROM size and SHA-256, writes a local-only TOML file, and runs the pinned generator with `configs/SML_DX_dispatch.toml`.
 4. Build Windows with `source-build/Build-Windows.ps1` and your local LLVM-MinGW, SDL2, zlib and ANGLE/GLES paths. Build Android with `source-build/Build-Android.ps1` and your local JDK/SDK/NDK/SDL2 paths. Android signing keys remain local.
-5. Apply the Android host source overlay from `android-overlay/SML_DX/` after generation. The overlay contains the ROM import screen, UI/input glue and game activity; it contains no generated guest C.
+5. `source-build/Build-Android.ps1` applies the Android host overlay from `android-overlay/SML_DX/` and points the generated native build at the public feature sources. The overlay contains the ROM import screen, UI/input glue and game activity; it contains no generated guest C.
 
 ## Verification state
 
@@ -26,3 +26,4 @@ Both Windows launcher sources compiled locally with LLVM-MinGW 20261104-ucrt-x86
 
 The generated project is derived from the builder's private ROM and must stay local. The runtime patch is limited to common runtime/UI code; no generated game functions, ROMs, saves, release binaries or frame artwork are included. The [license/provenance review](docs/Supply-Chain/LICENSE-REVIEW.md) continues to mark the fork-specific upstream license, legacy binary provenance and game-derived artwork/code permissions unresolved.
 
+See [detailed source-build commands](source-build/BUILD-SOURCE.md) and [component/license/artifact provenance](PROVENANCE-AND-LICENSES.md) for the full input chain, historical asset hashes and explicitly open licensing/build reproducibility items.
