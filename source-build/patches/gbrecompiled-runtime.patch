@@ -1,0 +1,2277 @@
+diff --git a/runtime/CMakeLists.txt b/runtime/CMakeLists.txt
+index b6b1252..33d95c5 100644
+--- a/runtime/CMakeLists.txt
++++ b/runtime/CMakeLists.txt
+@@ -4,6 +4,7 @@
+ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+ 
+ add_library(gbrt STATIC
++    src/gb_ui_i18n.cpp
+     src/gbrt.c
+     src/gb_boot.c
+     src/gb_snapshot.c
+@@ -24,6 +25,8 @@ add_library(gbrt STATIC
+     src/game_defaults/game_default_on_init.c
+     src/game_defaults/game_default_on_frame.c
+     src/game_defaults/game_default_post_frame.c
++    src/game_defaults/game_default_host_event.c
++    src/game_defaults/game_default_draw_hud.c
+     src/game_defaults/game_default_draw_overlay.c
+     src/game_defaults/game_default_get_mods.c
+     src/game_defaults/game_default_fill_frame_record.c
+diff --git a/runtime/include/cheats.h b/runtime/include/cheats.h
+index 6dfe760..c3c533e 100644
+--- a/runtime/include/cheats.h
++++ b/runtime/include/cheats.h
+@@ -54,6 +54,9 @@ typedef struct {
+     int        op_count;
+     GBCheatOp  ops[GB_CHEAT_OPS_PER_CHEAT];
+     bool       enabled;
++    bool       has_condition;
++    uint16_t   condition_address;
++    uint8_t    condition_value;
+     /* For toggle-off restore of GameGenie ROM patches. The patched
+      * ROM offset is resolved at toggle-on (it may live in any bank
+      * if the address is $4000-$7FFF and a compare byte matched);
+diff --git a/runtime/include/game_extras.h b/runtime/include/game_extras.h
+index b4fc9c6..c66a58c 100644
+--- a/runtime/include/game_extras.h
++++ b/runtime/include/game_extras.h
+@@ -23,7 +23,8 @@ struct GBContext;
+  * Good place to call gb_debug_server_init(). */
+ void game_on_init(struct GBContext *ctx);
+ 
+-/* Called once per frame, before game logic runs.
++/* Called on the game thread from the input poll, normally once per frame.
++ * LCD-off run slices can poll more than once; hooks must be idempotent.
+  * Good place to call gb_debug_server_poll() and
+  * gb_debug_server_wait_if_paused(). */
+ void game_on_frame(struct GBContext *ctx);
+@@ -33,10 +34,15 @@ void game_on_frame(struct GBContext *ctx);
+  * and gb_debug_server_check_watchpoints(). */
+ void game_post_frame(struct GBContext *ctx);
+ 
++/* Host lifecycle/integrity notifications; never modify guest memory here.
++ * Events: idle, shutdown, reset, cheats, speedhack, debug, battery_load. */
++void game_on_host_event(struct GBContext *ctx, const char* event);
++void game_draw_hud(struct GBContext *ctx);
++
+ /* ---- UI hook ---- */
+ 
+ /* Called once per frame from inside the runtime's ImGui settings window
+- * (after the built-in sections, inside the scroll area). The game may emit
++ * (before the built-in sections, inside the scroll area). The game may emit
+  * its own ImGui controls here — e.g. a "Pokemon Options" CollapsingHeader.
+  * Implementations linked into a C++ TU can call ImGui:: directly (the
+  * runtime and game share the one ImGui context). Default: no-op.
+diff --git a/runtime/include/gb_snapshot.h b/runtime/include/gb_snapshot.h
+index 1701f66..437f92b 100644
+--- a/runtime/include/gb_snapshot.h
++++ b/runtime/include/gb_snapshot.h
+@@ -21,6 +21,19 @@ typedef struct {
+ } GBSnapshotExtension;
+ bool gb_snapshot_set_extension(const GBSnapshotExtension* extension);
+ 
++/* Optional host-only progress (e.g. achievements), independent of a game's
++ * machine extension. Stored in a CRC-checked trailer. Legacy states without
++ * the trailer call restore(ctx, NULL, 0), so the host resets partial progress.
++ * restore must not fail or change guest memory. Limit: 1 MiB. */
++typedef struct {
++    const char* id;
++    uint32_t version;
++    size_t (*size)(struct GBContext*);
++    bool (*save)(struct GBContext*, void*, size_t);
++    void (*restore)(struct GBContext*, const void*, size_t);
++} GBSnapshotAuxiliary;
++bool gb_snapshot_set_auxiliary(const GBSnapshotAuxiliary* auxiliary);
++
+ /* One compressed, versioned codec for files and rb-engine. Caller frees data.
+  * Load validates the entire blob before committing; host pointers, transports
+  * and process-lifetime coverage counters are never restored. */
+diff --git a/runtime/include/platform_sdl.h b/runtime/include/platform_sdl.h
+index ff047e7..85af99c 100644
+--- a/runtime/include/platform_sdl.h
++++ b/runtime/include/platform_sdl.h
+@@ -310,6 +310,10 @@ bool gb_platform_save_state_path(GBContext* ctx, const char* path);
+  * inside gb_context_load_state_file() itself.
+  */
+ bool gb_platform_load_state_path(GBContext* ctx, const char* path);
++/* UI file pickers pass bounded, fully-read bytes to the host thread. */
++bool gb_platform_load_state_data(GBContext* ctx, const uint8_t* data, size_t size);
++bool gb_platform_battery_path(const GBContext* ctx, char* out, size_t size);
++void gb_platform_request_restart(void);
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/runtime/src/cheats.c b/runtime/src/cheats.c
+index 0b4f37e..e26c39a 100644
+--- a/runtime/src/cheats.c
++++ b/runtime/src/cheats.c
+@@ -16,6 +16,8 @@
+  */
+ 
+ #include "cheats.h"
++#include "game_extras.h"
++#include "gb_host_paths.h"
+ 
+ #include <ctype.h>
+ #include <dirent.h>
+@@ -231,6 +233,14 @@ static void parse_cht_file(const char* path) {
+             const char* unquoted = strip_quotes(val);
+             c->op_count = parse_code_string(unquoted, c->ops,
+                                             GB_CHEAT_OPS_PER_CHEAT);
++        } else if (strcmp(field, "condition") == 0) {
++            unsigned address, value;
++            if (sscanf(strip_quotes(val), "%x:%x", &address, &value) == 2 &&
++                address <= 0xffff && value <= 0xff) {
++                c->has_condition = true;
++                c->condition_address = (uint16_t)address;
++                c->condition_value = (uint8_t)value;
++            }
+         }
+         /* `enable` field ignored -- enables are runtime-only,
+          * persisted (if at all) via the platform's prefs. */
+@@ -245,7 +255,9 @@ int gb_cheats_load(const char* game_id) {
+     if (!game_id) return 0;
+ 
+     char dir[512];
+-    snprintf(dir, sizeof(dir), "cheats/%s", game_id);
++    char relative[160];
++    snprintf(relative, sizeof(relative), "cheats/%s", game_id);
++    gb_host_state_path(relative, dir, sizeof(dir));
+     DIR* d = opendir(dir);
+     if (!d) return -1;
+     struct dirent* ent;
+@@ -363,6 +375,10 @@ static int choose_genie_bank(const GBContext* ctx, const GBCheat* c) {
+ }
+ 
+ static void apply_genie(GBContext* ctx, GBCheat* c) {
++    bool has_genie = false;
++    for (int i = 0; i < c->op_count; ++i)
++        if (c->ops[i].type == GB_CHEAT_OP_GAMEGENIE) has_genie = true;
++    if (!has_genie) return;
+     int chosen_bank = choose_genie_bank(ctx, c);
+     bool fell_back = (chosen_bank < 0);
+     if (fell_back) chosen_bank = 1;
+@@ -414,6 +430,7 @@ void gb_cheats_set_enabled(GBContext* ctx, int idx, bool on) {
+     if (idx < 0 || idx >= g_cheat_count) return;
+     GBCheat* c = &g_cheats[idx];
+     if (c->enabled == on) return;
++    if (on) game_on_host_event(ctx,"cheats");
+     c->enabled = on;
+     if (!ctx) return;
+     if (on) apply_genie(ctx, c);
+@@ -445,6 +462,7 @@ void gb_cheats_set_op_value(GBContext* ctx, int cheat_idx,
+ void gb_cheats_disable_all(GBContext* ctx) {
+     for (int i = 0; i < g_cheat_count; i++) {
+         if (!g_cheats[i].enabled) continue;
++        game_on_host_event(ctx,"cheats");
+         g_cheats[i].enabled = false;
+         if (ctx) unapply_genie(ctx, &g_cheats[i]);
+     }
+@@ -454,6 +472,10 @@ void gb_cheats_tick(GBContext* ctx) {
+     if (!ctx) return;
+     for (int i = 0; i < g_cheat_count; i++) {
+         if (!g_cheats[i].enabled) continue;
++        if (g_cheats[i].has_condition) {
++            uint8_t* condition = wram_byte_for(ctx, g_cheats[i].condition_address);
++            if (!condition || *condition != g_cheats[i].condition_value) continue;
++        }
+         for (int j = 0; j < g_cheats[i].op_count; j++) {
+             if (g_cheats[i].ops[j].type != GB_CHEAT_OP_GAMESHARK) continue;
+             uint8_t* p = wram_byte_for(ctx, g_cheats[i].ops[j].address);
+diff --git a/runtime/src/debug_server.c b/runtime/src/debug_server.c
+index 18aada3..054e131 100644
+--- a/runtime/src/debug_server.c
++++ b/runtime/src/debug_server.c
+@@ -560,6 +560,7 @@ static void handle_dump_ram(int id, const char *json)
+ 
+ static void handle_write_ram(int id, const char *json)
+ {
++    game_on_host_event(s_ctx,"debug");
+     char addr_str[32], hex_str[1024];
+     if (!json_get_str(json, "addr", addr_str, sizeof(addr_str))) {
+         send_err(id, "missing addr");
+diff --git a/runtime/src/gb_snapshot.c b/runtime/src/gb_snapshot.c
+index fcc28e9..cbd4ffa 100644
+--- a/runtime/src/gb_snapshot.c
++++ b/runtime/src/gb_snapshot.c
+@@ -29,6 +29,19 @@
+ #define IO_BYTES 0x81u
+ 
+ static const GBSnapshotExtension* state_extension;
++static const GBSnapshotAuxiliary* state_auxiliary;
++typedef struct {
++    uint8_t magic[8];
++    char id[32];
++    uint32_t version, size, checksum;
++} GBHostFooter;
++_Static_assert(sizeof(GBHostFooter) == 52, "host trailer wire size");
++bool gb_snapshot_set_auxiliary(const GBSnapshotAuxiliary* auxiliary) {
++    if (auxiliary && (!auxiliary->id || !auxiliary->id[0] || strlen(auxiliary->id) >= 32 ||
++        !auxiliary->size || !auxiliary->save || !auxiliary->restore)) return false;
++    state_auxiliary = auxiliary;
++    return true;
++}
+ bool gb_snapshot_set_extension(const GBSnapshotExtension* extension) {
+     if (extension && (!extension->id || !extension->id[0] || strlen(extension->id) >= 64 ||
+         !extension->size || !extension->save || !extension->validate || !extension->restore)) return false;
+@@ -131,15 +144,31 @@ bool gb_snapshot_serialize(GBContext* ctx, uint8_t** data, size_t* size) {
+     cursor += h.ir_size;
+     if (ok && h.extension_size) ok = state_extension->save(ctx, cursor, h.extension_size);
+     uLongf compressed_size = compressBound(h.raw_size);
+-    uint8_t* packed = ok ? (uint8_t*)malloc(sizeof(h) + compressed_size) : NULL;
++    size_t host_size = state_auxiliary ? state_auxiliary->size(ctx) : 0;
++    if (host_size > 1024u * 1024u) ok = false;
++    size_t trailer_size = host_size ? host_size + sizeof(GBHostFooter) : 0;
++    uint8_t* packed = ok ? (uint8_t*)malloc(sizeof(h) + compressed_size + trailer_size) : NULL;
+     ok = packed && compress2(packed + sizeof(h), &compressed_size, raw, h.raw_size,
+                              Z_BEST_SPEED) == Z_OK;
++    if (ok) {
++        if (host_size) {
++            uint8_t* host = packed + sizeof(h) + compressed_size;
++            ok = state_auxiliary->save(ctx, host, host_size);
++            GBHostFooter footer = {0};
++            memcpy(footer.magic, "GBHOST1\n", 8);
++            strcpy(footer.id, state_auxiliary->id);
++            footer.version = state_auxiliary->version;
++            footer.size = (uint32_t)host_size;
++            footer.checksum = (uint32_t)crc32(0, host, (uInt)host_size);
++            memcpy(host + host_size, &footer, sizeof(footer));
++        }
++    }
+     if (ok) {
+         h.compressed_size = (uint32_t)compressed_size;
+         h.checksum = (uint32_t)crc32(0, raw, h.raw_size);
+         memcpy(packed, &h, sizeof(h));
+         *data = packed;
+-        *size = sizeof(h) + compressed_size;
++        *size = sizeof(h) + compressed_size + trailer_size;
+     } else free(packed);
+     free(raw);
+     return ok;
+@@ -153,7 +182,19 @@ bool gb_snapshot_deserialize(GBContext* ctx, const uint8_t* data, size_t size) {
+     expected.checksum = h.checksum;
+     if (memcmp(&h, &expected, sizeof(h)) ||
+         h.compressed_size > compressBound(h.raw_size) ||
+-        size - sizeof(h) != h.compressed_size) return false;
++        size - sizeof(h) < h.compressed_size) return false;
++    const uint8_t* host = data + sizeof(h) + h.compressed_size;
++    size_t host_size = size - sizeof(h) - h.compressed_size;
++    if (host_size) {
++        GBHostFooter footer;
++        if (!state_auxiliary || host_size < sizeof(footer)) return false;
++        memcpy(&footer, data + size - sizeof(footer), sizeof(footer));
++        host_size -= sizeof(footer);
++        if (memcmp(footer.magic, "GBHOST1\n", 8) ||
++            !memchr(footer.id, 0, sizeof(footer.id)) || strcmp(footer.id, state_auxiliary->id) ||
++            footer.version != state_auxiliary->version || footer.size != host_size ||
++            host_size > 1024u * 1024u || (uint32_t)crc32(0, host, (uInt)host_size) != footer.checksum) return false;
++    }
+     uint8_t* raw = (uint8_t*)malloc(h.raw_size);
+     if (!raw) return false;
+     uLongf raw_size = h.raw_size;
+@@ -212,6 +253,7 @@ bool gb_snapshot_deserialize(GBContext* ctx, const uint8_t* data, size_t size) {
+         gb_ws_reapply(ctx);
+         if (gb_custom_reset) gb_custom_reset(ctx);
+         if (h.extension_size) state_extension->restore(ctx, extension, h.extension_size);
++        if (state_auxiliary) state_auxiliary->restore(ctx, host_size ? host : NULL, host_size);
+     }
+     gb_sgb_destroy(staged_sgb);
+     gb_ir_destroy(staged_ir);
+diff --git a/runtime/src/gbrt.c b/runtime/src/gbrt.c
+index 9af328c..ed4bfed 100644
+--- a/runtime/src/gbrt.c
++++ b/runtime/src/gbrt.c
+@@ -1,4 +1,5 @@
+ #include "gbrt.h"
++#include "game_extras.h"
+ #include "ppu.h"
+ #include "gb_widescreen.h"
+ #include "gb_custom_view.h"
+@@ -732,6 +733,7 @@ void gb_context_reset(GBContext* ctx, bool skip_bootrom) {
+     if (!ctx) {
+         return;
+     }
++    game_on_host_event(ctx,"reset");
+ 
+     if (ctx->apu) {
+         gb_audio_reset(ctx->apu);
+diff --git a/runtime/src/platform_sdl.cpp b/runtime/src/platform_sdl.cpp
+index 31cfba2..d0ce0e0 100644
+--- a/runtime/src/platform_sdl.cpp
++++ b/runtime/src/platform_sdl.cpp
+@@ -1,3 +1,5 @@
++#include "gb_ui_i18n.h"
++#include <atomic>
+ /**
+  * @file platform_sdl.cpp
+  * @brief SDL2 platform implementation for GameBoy runtime with ImGui
+@@ -37,7 +39,9 @@ extern "C" void gb_debug_server_set_context(GBContext *ctx);
+ #include <SDL_opengles2.h>
+ #include <algorithm>
+ #include <atomic>
++#include <chrono>
+ #include <cctype>
++#include <ctime>
+ #include <map>
+ #include <filesystem>
+ #include <string>
+@@ -62,12 +66,14 @@ extern "C" void gb_debug_server_set_context(GBContext *ctx);
+ 
+ namespace fs = std::filesystem;
+ 
+-/* SGB border geometry — the 256x224 SGB frame surrounds a 160x144 GB screen
+- * centered with 48px horizontal and 40px vertical insets. */
+-static constexpr int GB_BORDER_FULL_W = 256;
+-static constexpr int GB_BORDER_FULL_H = 224;
+-static constexpr int GB_BORDER_INSET_X = 48;
+-static constexpr int GB_BORDER_INSET_Y = 40;
++/* Bundled Game Boy Color handheld bezel geometry for the 2x frame art.
++ * The transparent game screen opening is 976x880 at (536,396). */
++static constexpr int GB_BORDER_FULL_W = 2048;
++static constexpr int GB_BORDER_FULL_H = 3072;
++static constexpr int GB_BORDER_INSET_X = 536;
++static constexpr int GB_BORDER_INSET_Y = 396;
++static constexpr int GB_BORDER_SCREEN_W = 976;
++static constexpr int GB_BORDER_SCREEN_H = 880;
+ static constexpr const char* GB_BORDER_DIR_NAME = "borders";
+ 
+ /* ============================================================================
+@@ -181,13 +187,13 @@ static bool g_show_fps = false;
+ static int  g_imgui_theme = 0;
+ static void apply_imgui_theme(int idx) {
+     switch (idx) {
+-        case 1:  ImGui::StyleColorsLight();   break;
+-        case 2:  ImGui::StyleColorsClassic(); break;
+-        default: ImGui::StyleColorsDark();    break;
++        case 1:  Ui::StyleColorsLight();   break;
++        case 2:  Ui::StyleColorsClassic(); break;
++        default: Ui::StyleColorsDark();    break;
+     }
+     /* Override the nav highlight to a softer blue across all themes
+      * so keyboard/gamepad focus reads consistently. */
+-    ImGui::GetStyle().Colors[ImGuiCol_NavHighlight] =
++    Ui::GetStyle().Colors[ImGuiCol_NavHighlight] =
+         ImVec4(0.45f, 0.65f, 0.95f, 0.65f);
+ }
+ 
+@@ -251,6 +257,7 @@ static bool g_sgb_cart_border_cache_saved = false;
+ static GBPlatformExitAction g_exit_action = GB_PLATFORM_EXIT_QUIT;
+ /* Set by the Esc menu's "Restart Game" button; consumed by the launcher. */
+ static bool g_restart_game_requested = false;
++static bool g_save_import_restart = false;
+ static const char* g_palette_names[] = {
+     "DMG",
+     "Game Boy Pocket",
+@@ -313,6 +320,9 @@ typedef struct GBInputBinding {
+     int16_t code;
+ } GBInputBinding;
+ static GBRenderScalingMode g_render_scaling_mode = GB_RENDER_SCALING_PIXEL_PERFECT;
++static int g_features_stretch_aspect = 0;
++static std::atomic<unsigned> g_mobile_input{0};
++static std::atomic<bool> g_mobile_menu{false};
+ static GBRenderFilterMode g_render_filter_mode = GB_RENDER_FILTER_NEAREST;
+ static SDL_GameControllerType g_controller_type = SDL_CONTROLLER_TYPE_UNKNOWN;
+ static GBControllerLabelProfile g_controller_label_profile = GB_CONTROLLER_LABEL_GENERIC;
+@@ -333,6 +343,10 @@ static constexpr int GB_FAST_FORWARD_SPEED_PERCENT = 250;
+ static constexpr int GB_MAX_SHORTCUT_SPEED_PERCENT = 500;
+ static int g_savestate_slot = 0;
+ static std::string g_savestate_status;
++static GLuint g_savestate_preview_tex = 0;
++static std::string g_savestate_preview_path;
++static fs::file_time_type g_savestate_preview_mtime{};
++static bool g_savestate_preview_mtime_valid = false;
+ static const char* g_render_scaling_mode_names[] = {
+     "Pixel Perfect",
+     "Aspect Fit",
+@@ -449,6 +463,10 @@ static bool save_savestate_slot(GBContext* ctx, int slot);
+ static bool load_savestate_slot(GBContext* ctx, int slot);
+ static bool delete_savestate_slot(GBContext* ctx, int slot);
+ static bool savestate_slot_exists(const GBContext* ctx, int slot, std::string* out_path);
++static std::string savestate_slot_modified_text(const GBContext* ctx, int slot);
++static GLuint savestate_preview_texture(const GBContext* ctx, int slot);
++static void invalidate_savestate_preview_texture(void);
++static void apply_post_load_host_state(GBContext* ctx);
+ static float settings_ui_scale_for_size(const ImVec2& display_size);
+ static const char* controller_menu_hint_text(void);
+ static bool input_action_is_runtime(GBInputAction action);
+@@ -667,9 +685,11 @@ static float settings_ui_scale_for_size(const ImVec2& display_size) {
+     }
+ 
+ #if defined(__ANDROID__)
+-    float scale = min_dimension / 520.0f;
+-    if (scale < 1.0f) scale = 1.0f;
+-    if (scale > 1.65f) scale = 1.65f;
++    const char* density_env = SDL_getenv("SML_UI_DENSITY");
++    float density = density_env ? (float)atof(density_env) : min_dimension / 360.0f;
++    if (density < 1.0f) density = 1.0f;
++    if (density > 4.0f) density = 4.0f;
++    float scale = density * (18.0f / 13.0f);
+ #else
+     float scale = min_dimension / 720.0f;
+     if (scale < 0.95f) scale = 0.95f;
+@@ -1344,7 +1364,7 @@ static void set_default_input_bindings(void) {
+     g_controller_bindings[GB_INPUT_ACTION_SELECT][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_BACK);
+     g_controller_bindings[GB_INPUT_ACTION_START][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_START);
+     g_controller_bindings[GB_INPUT_ACTION_FAST_FORWARD][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_AXIS_POSITIVE, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+-    g_controller_bindings[GB_INPUT_ACTION_TOGGLE_MAX_SPEED][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_AXIS_POSITIVE, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
++    g_controller_bindings[GB_INPUT_ACTION_REWIND][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_AXIS_POSITIVE, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+     g_controller_bindings[GB_INPUT_ACTION_SAVE_STATE][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_X);
+     g_controller_bindings[GB_INPUT_ACTION_LOAD_STATE][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_Y);
+     g_controller_bindings[GB_INPUT_ACTION_TOGGLE_MENU][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_LEFTSTICK);
+@@ -1948,6 +1968,7 @@ static void parse_buttons(const char* btn_str, uint8_t* dpad, uint8_t* buttons)
+ }
+ 
+ static bool input_action_is_pressed(GBInputAction action) {
++    if (!g_mobile_menu.load() && (g_mobile_input.load() & (1u << action))) return true;
+     for (int slot = 0; slot < 2; slot++) {
+         if (g_keyboard_binding_pressed[action][slot] ||
+             g_controller_button_binding_pressed[action][slot] ||
+@@ -2431,14 +2452,16 @@ static bool sgb_cart_border_active(void) {
+ }
+ 
+ static int border_content_width(void) {
+-    if ((g_border_enabled && g_border_texture) || sgb_cart_border_active()) {
++    if (sgb_cart_border_active()) return GB_SGB_BORDER_W;
++    if (g_border_enabled && g_border_texture) {
+         return GB_BORDER_FULL_W;
+     }
+     return presentation_width();   /* 160 unless the extended view is armed */
+ }
+ 
+ static int border_content_height(void) {
+-    if ((g_border_enabled && g_border_texture) || sgb_cart_border_active()) {
++    if (sgb_cart_border_active()) return GB_SGB_BORDER_H;
++    if (g_border_enabled && g_border_texture) {
+         return GB_BORDER_FULL_H;
+     }
+     return GB_SCREEN_HEIGHT;
+@@ -2610,8 +2633,8 @@ static void unload_sgb_cart_border_texture(void) {
+ }
+ 
+ /* Load the PNG `<g_border_dir>/<filename>` into g_border_texture. Returns true
+- * on success. Frees the previous texture either way. The PNG must be
+- * 256x224 RGB(A) — anything else is rejected. */
++ * on success. Frees the previous texture either way. The bundled frame is
++ * 512x1024 RGB(A) with its 160x144 opening at the configured inset. */
+ static bool load_border_texture(const std::string& filename) {
+     unload_border_texture();
+     if (!g_gl_context || filename.empty() || g_border_dir.empty()) {
+@@ -2709,6 +2732,12 @@ static void update_game_viewport(void) {
+     SDL_GetWindowSize(g_window, &window_w, &window_h);
+     if (window_w <= 0) window_w = content_w;
+     if (window_h <= 0) window_h = content_h;
++#ifdef __ANDROID__
++    /* Android uses the handheld bezel automatically in portrait and hides it
++     * in landscape. The texture stays loaded across rotation changes. */
++    g_border_enabled = g_features_stretch_aspect == 0 &&
++                       window_h > window_w && !g_border_files.empty();
++#endif
+ 
+     int viewport_w = window_w;
+     int viewport_h = window_h;
+@@ -2754,6 +2783,37 @@ static void update_game_viewport(void) {
+             break;
+     }
+ 
++    // Stretch the original texture into a fixed aspect rectangle, without a wider camera.
++    if (g_features_stretch_aspect == 1 || g_features_stretch_aspect == 2) {
++        const double ratio = g_features_stretch_aspect == 1 ? 4.0 / 3.0 : 16.0 / 9.0;
++        viewport_w = window_w;
++        viewport_h = round_to_int(window_w / ratio);
++        if (viewport_h > window_h) {
++            viewport_h = window_h;
++            viewport_w = round_to_int(window_h * ratio);
++        }
++    } else if (g_features_stretch_aspect == 5) {
++        viewport_w = window_w;
++        viewport_h = window_h;
++    }
++    /* Fit the complete handheld frame on every platform and keep the game
++     * inside its display aperture. This prevents a portrait frame being
++     * stretched to a landscape Windows viewport and cut off at the top/bottom. */
++    if (g_border_enabled && g_border_texture && g_features_stretch_aspect == 0) {
++        const double frame_scale = std::min((double)window_w / GB_BORDER_FULL_W,
++                                            (double)window_h / GB_BORDER_FULL_H);
++        const int frame_w = round_to_int(GB_BORDER_FULL_W * frame_scale);
++        const int frame_h = round_to_int(GB_BORDER_FULL_H * frame_scale);
++        const int frame_x = (window_w - frame_w) / 2;
++        const int frame_y = (window_h - frame_h) / 2;
++        /* This rectangle is the full frame. Present-time composition draws
++         * the bezel here and derives the game aperture from its inset. */
++        g_game_viewport.x = frame_x;
++        g_game_viewport.y = frame_y;
++        g_game_viewport.w = frame_w;
++        g_game_viewport.h = frame_h;
++        return;
++    }
+     if (viewport_w < 1) viewport_w = 1;
+     if (viewport_h < 1) viewport_h = 1;
+ 
+@@ -2764,8 +2824,19 @@ static void update_game_viewport(void) {
+ }
+ 
+ static void apply_window_scale_preset(void) {
+-    g_windowed_width = border_content_width() * g_scale;
+-    g_windowed_height = border_content_height() * g_scale;
++    if (g_border_enabled && g_border_texture) {
++        SDL_DisplayMode display = {};
++        double frame_scale = (double)g_scale;
++        if (SDL_GetCurrentDisplayMode(0, &display) == 0 && display.h > 0) {
++            frame_scale = std::min(frame_scale, (double)display.h / GB_BORDER_FULL_H);
++        }
++        if (frame_scale < 0.25) frame_scale = 0.25;
++        g_windowed_width = round_to_int(GB_BORDER_FULL_W * frame_scale);
++        g_windowed_height = round_to_int(GB_BORDER_FULL_H * frame_scale);
++    } else {
++        g_windowed_width = border_content_width() * g_scale;
++        g_windowed_height = border_content_height() * g_scale;
++    }
+ 
+     if (g_window && g_fullscreen_mode == 0) {
+         SDL_SetWindowSize(g_window, g_windowed_width, g_windowed_height);
+@@ -3089,17 +3160,17 @@ static void render_binding_editor(const char* section_label,
+                                   GBInputBinding bindings[GB_INPUT_ACTION_COUNT][2],
+                                   GBInputAction action_begin,
+                                   GBInputAction action_end) {
+-    ImGui::TextDisabled("%s", section_label);
+-    const ImGuiStyle& style = ImGui::GetStyle();
+-    const float content_width = ImGui::GetContentRegionAvail().x;
++    Ui::TextDisabled("%s", section_label);
++    const ImGuiStyle& style = Ui::GetStyle();
++    const float content_width = Ui::GetContentRegionAvail().x;
+     const bool compact_layout = content_width < 720.0f;
+ 
+     for (int action = (int)action_begin; action < (int)action_end; action++) {
+-        ImGui::PushID(section_label);
+-        ImGui::PushID(action);
+-        ImGui::Text("%s", g_input_action_names[action]);
++        Ui::PushID(section_label);
++        Ui::PushID(action);
++        Ui::Text("%s", g_input_action_names[action]);
+ 
+-        const float clear_width = ImGui::CalcTextSize("Clear").x + style.FramePadding.x * 2.0f + 12.0f;
++        const float clear_width = Ui::CalcTextSize("Clear").x + style.FramePadding.x * 2.0f + 12.0f;
+         if (!compact_layout) {
+             const float action_column_width = content_width * 0.26f;
+             float binding_width =
+@@ -3107,7 +3178,7 @@ static void render_binding_editor(const char* section_label,
+             if (binding_width < 120.0f) {
+                 binding_width = 120.0f;
+             }
+-            ImGui::SameLine(action_column_width);
++            Ui::SameLine(action_column_width);
+ 
+             for (int slot = 0; slot < 2; slot++) {
+                 std::string label;
+@@ -3120,17 +3191,17 @@ static void render_binding_editor(const char* section_label,
+                     label = binding_display_label(bindings[action][slot]);
+                 }
+ 
+-                ImGui::PushID(slot);
+-                if (ImGui::Button(label.c_str(), ImVec2(binding_width, 0.0f))) {
++                Ui::PushID(slot);
++                if (Ui::Button(label.c_str(), ImVec2(binding_width, 0.0f))) {
+                     start_binding_capture(device, (GBInputAction)action, slot);
+                 }
+-                ImGui::SameLine();
+-                if (ImGui::Button("Clear", ImVec2(clear_width, 0.0f))) {
++                Ui::SameLine();
++                if (Ui::Button("Clear", ImVec2(clear_width, 0.0f))) {
+                     assign_binding_slot(device, (GBInputAction)action, slot, make_binding(GB_INPUT_BINDING_NONE, 0));
+                 }
+-                ImGui::PopID();
++                Ui::PopID();
+                 if (slot == 0) {
+-                    ImGui::SameLine();
++                    Ui::SameLine();
+                 }
+             }
+         } else {
+@@ -3149,19 +3220,19 @@ static void render_binding_editor(const char* section_label,
+                     label = binding_display_label(bindings[action][slot]);
+                 }
+ 
+-                ImGui::PushID(slot);
+-                if (ImGui::Button(label.c_str(), ImVec2(compact_button_width, 0.0f))) {
++                Ui::PushID(slot);
++                if (Ui::Button(label.c_str(), ImVec2(compact_button_width, 0.0f))) {
+                     start_binding_capture(device, (GBInputAction)action, slot);
+                 }
+-                ImGui::SameLine();
+-                if (ImGui::Button("Clear", ImVec2(clear_width, 0.0f))) {
++                Ui::SameLine();
++                if (Ui::Button("Clear", ImVec2(clear_width, 0.0f))) {
+                     assign_binding_slot(device, (GBInputAction)action, slot, make_binding(GB_INPUT_BINDING_NONE, 0));
+                 }
+-                ImGui::PopID();
++                Ui::PopID();
+             }
+         }
+-        ImGui::PopID();
+-        ImGui::PopID();
++        Ui::PopID();
++        Ui::PopID();
+     }
+ }
+ 
+@@ -3395,11 +3466,16 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+ 
+     refresh_sgb_cart_border_texture();
+     GLuint active_border = 0;
+-    if (sgb_cart_border_active()) {
++    const bool active_sgb_border = sgb_cart_border_active();
++    if (active_sgb_border) {
+         active_border = g_sgb_cart_border_texture;
+     } else if (g_border_enabled && g_border_texture) {
+         active_border = g_border_texture;
+     }
++    const int active_border_w = active_sgb_border ? GB_SGB_BORDER_W : GB_BORDER_FULL_W;
++    const int active_border_h = active_sgb_border ? GB_SGB_BORDER_H : GB_BORDER_FULL_H;
++    const int active_inset_x = active_sgb_border ? 48 : GB_BORDER_INSET_X;
++    const int active_inset_y = active_sgb_border ? 40 : GB_BORDER_INSET_Y;
+ 
+     /* Convert the SDL_Rect-style game viewport (window-pixel coords)
+      * into drawable-pixel coords for HiDPI consistency. */
+@@ -3422,15 +3498,17 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+             gb_shader_pipeline_set_active_by_name(g_shader_pipeline, "sharp");
+             gb_shader_pipeline_draw(g_shader_pipeline,
+                                     active_border,
+-                                    GB_BORDER_FULL_W, GB_BORDER_FULL_H,
++                                    active_border_w, active_border_h,
+                                     vp_x, vp_y, vp_w, vp_h,
+                                     draw_w, draw_h);
+-            const double sx = (double)g_game_viewport.w / (double)GB_BORDER_FULL_W;
+-            const double sy = (double)g_game_viewport.h / (double)GB_BORDER_FULL_H;
+-            int gb_x = (int)((g_game_viewport.x + GB_BORDER_INSET_X * sx) * dpr_x);
+-            int gb_y = (int)((g_game_viewport.y + GB_BORDER_INSET_Y * sy) * dpr_y);
+-            int gb_w = (int)((GB_SCREEN_WIDTH  * sx) * dpr_x);
+-            int gb_h = (int)((GB_SCREEN_HEIGHT * sy) * dpr_y);
++            const double sx = (double)g_game_viewport.w / (double)active_border_w;
++            const double sy = (double)g_game_viewport.h / (double)active_border_h;
++            int gb_x = (int)((g_game_viewport.x + active_inset_x * sx) * dpr_x);
++            int gb_y = (int)((g_game_viewport.y + active_inset_y * sy) * dpr_y);
++            const int screen_w = active_sgb_border ? GB_SCREEN_WIDTH : GB_BORDER_SCREEN_W;
++            const int screen_h = active_sgb_border ? GB_SCREEN_HEIGHT : GB_BORDER_SCREEN_H;
++            int gb_w = (int)((screen_w * sx) * dpr_x);
++            int gb_h = (int)((screen_h * sy) * dpr_y);
+             if (active_shader >= 0) {
+                 gb_shader_pipeline_set_active(g_shader_pipeline, active_shader);
+             }
+@@ -3450,35 +3528,86 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+ 
+     ImGui_ImplOpenGL3_NewFrame();
+     ImGui_ImplSDL2_NewFrame();
+-    ImGui::NewFrame();
+-    ImGuiIO& imgui_io = ImGui::GetIO();
++    Ui::NewFrame();
++    game_draw_hud(g_registered_ctx);
++    ImGuiIO& imgui_io = Ui::GetIO();
+     imgui_io.FontGlobalScale = settings_ui_scale_for_size(imgui_io.DisplaySize);
+ 
+     if (g_show_menu) {
+         const float ui_scale = imgui_io.FontGlobalScale;
+-        const float footer_height = ImGui::GetFrameHeightWithSpacing() *
++        const float footer_height = Ui::GetFrameHeightWithSpacing() *
+                                     (g_launcher_return_enabled ? 3.8f : 3.0f);
+ 
+-        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
+-        ImGui::SetNextWindowSize(imgui_io.DisplaySize, ImGuiCond_Always);
+-        ImGui::SetNextWindowBgAlpha(0.96f);
+-        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18.0f * ui_scale, 16.0f * ui_scale));
+-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(14.0f * ui_scale, 10.0f * ui_scale));
+-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f * ui_scale, 10.0f * ui_scale));
+-        ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 18.0f * ui_scale);
+-        ImGui::Begin("GameBoy Recompiled",
++        Ui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
++        Ui::SetNextWindowSize(imgui_io.DisplaySize, ImGuiCond_Always);
++        Ui::SetNextWindowBgAlpha(0.96f);
++        Ui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
++        Ui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
++        Ui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18.0f * ui_scale, 16.0f * ui_scale));
++        Ui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(14.0f * ui_scale, 10.0f * ui_scale));
++        Ui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f * ui_scale, 10.0f * ui_scale));
++        Ui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 18.0f * ui_scale);
++        Ui::Begin("GameBoy Recompiled",
+                      &g_show_menu,
+                      ImGuiWindowFlags_NoDecoration |
+                          ImGuiWindowFlags_NoMove |
+                          ImGuiWindowFlags_NoResize |
+                          ImGuiWindowFlags_NoSavedSettings |
+                          ImGuiWindowFlags_NoCollapse);
+-        ImGui::Text("GameBoy Recompiled");
+-        ImGui::TextDisabled("Settings");
+-        ImGui::Separator();
+-        ImGui::BeginChild("SettingsScroll", ImVec2(0.0f, -footer_height), false, ImGuiWindowFlags_NavFlattened);
++        Ui::Text("GameBoy Recompiled");
++        Ui::TextDisabled("Settings");
++        Ui::Separator();
++        /* Make the save/load workflow the first control group players see. */
++        Ui::Text("Save States");
++        Ui::TextDisabled("F5 saves to the selected slot. F8 loads it.");
++        const std::string active_slot_time = savestate_slot_modified_text(
++            g_registered_ctx, g_savestate_slot);
++        const std::string slot_preview = std::to_string(g_savestate_slot + 1);
++        if (Ui::BeginCombo("Save slot", slot_preview.c_str())) {
++            for (int slot = 0; slot < GB_SAVESTATE_SLOT_COUNT; ++slot) {
++                const bool selected = slot == g_savestate_slot;
++                const std::string slot_time = savestate_slot_modified_text(g_registered_ctx, slot);
++                char label[112];
++                snprintf(label, sizeof(label), "%s %d — %s", gb_ui_text("Slot"), slot + 1, slot_time.c_str());
++                if (Ui::Selectable(label, selected)) {
++                    g_savestate_slot = slot;
++                    save_runtime_preferences();
++                }
++                if (selected) Ui::SetItemDefaultFocus();
++            }
++            Ui::EndCombo();
++        }
++        Ui::TextDisabled("Current slot: %d / %d", g_savestate_slot + 1, GB_SAVESTATE_SLOT_COUNT);
++        const GLuint preview_tex = savestate_preview_texture(g_registered_ctx, g_savestate_slot);
++        if (preview_tex) {
++            Ui::Image((ImTextureID)(intptr_t)preview_tex,
++                      ImVec2(160.0f * imgui_io.FontGlobalScale,
++                             144.0f * imgui_io.FontGlobalScale));
++        } else {
++            Ui::TextDisabled("No preview for this slot yet.");
++        }
++        const float save_button_width = (Ui::GetContentRegionAvail().x - Ui::GetStyle().ItemSpacing.x) * 0.5f;
++        if (Ui::Button("Save State (F5)", ImVec2(save_button_width, 44.0f * imgui_io.FontGlobalScale))) {
++            save_savestate_slot(g_registered_ctx, g_savestate_slot);
++        }
++        Ui::SameLine();
++        const bool active_slot_exists = savestate_slot_exists(g_registered_ctx, g_savestate_slot, nullptr);
++        if (!active_slot_exists) Ui::BeginDisabled();
++        if (Ui::Button("Load State (F8)", ImVec2(save_button_width, 44.0f * imgui_io.FontGlobalScale))) {
++            load_savestate_slot(g_registered_ctx, g_savestate_slot);
++        }
++        if (!active_slot_exists) Ui::EndDisabled();
++        Ui::TextDisabled("Slot %d: %s", g_savestate_slot + 1, active_slot_time.c_str());
++        if (Ui::SmallButton("Delete Slot")) {
++            delete_savestate_slot(g_registered_ctx, g_savestate_slot);
++        }
++        if (!g_savestate_status.empty()) {
++            Ui::TextWrapped("%s", g_savestate_status.c_str());
++        }
++        Ui::Separator();
++        Ui::BeginChild("SettingsScroll", ImVec2(0.0f, -footer_height), false, ImGuiWindowFlags_NavFlattened);
++        game_draw_overlay(g_registered_ctx);
++        Ui::Separator();
+ 
+         /* ============================================================
+          * Front-of-house: things you reach for during normal play.
+@@ -3486,52 +3615,52 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+          * doesn't read as one undifferentiated block.
+          * ========================================================== */
+ 
+-        ImGui::TextDisabled("Playback");
+-        if (ImGui::SliderInt("Speed %", &g_speed_percent, 10, 500, "%d", ImGuiSliderFlags_NoInput)) {
++        Ui::TextDisabled("Playback");
++        if (Ui::SliderInt("Speed %", &g_speed_percent, 10, 500, "%d", ImGuiSliderFlags_NoInput)) {
+             reset_audio_output_buffer(true);
+         }
+-        if (ImGui::Button("Reset Speed")) {
++        if (Ui::Button("Reset Speed")) {
+             g_speed_percent = 100;
+             g_max_speed_mode = false;
+             reset_audio_output_buffer(true);
+         }
+-        ImGui::SameLine();
+-        ImGui::TextDisabled("Effective: %d%%", effective_speed_percent());
++        Ui::SameLine();
++        Ui::TextDisabled("Effective: %d%%", effective_speed_percent());
+         if (g_fast_forward_active) {
+-            ImGui::TextDisabled("Fast forward shortcut is active.");
++            Ui::TextDisabled("Fast forward shortcut is active.");
+         } else if (g_max_speed_mode) {
+-            ImGui::TextDisabled("Max speed shortcut is active.");
++            Ui::TextDisabled("Max speed shortcut is active.");
+         }
+-        if (ImGui::Checkbox("Show FPS", &g_show_fps)) {
++        if (Ui::Checkbox("Show FPS", &g_show_fps)) {
+             save_runtime_preferences();
+         }
+         static const char* const THEME_NAMES[] = { "Classic", "Light", "Dark" };
+-        if (ImGui::BeginCombo("Menu Theme", THEME_NAMES[g_imgui_theme])) {
++        if (Ui::BeginCombo("Menu Theme", THEME_NAMES[g_imgui_theme])) {
+             for (int i = 0; i < 3; i++) {
+                 bool selected = (i == g_imgui_theme);
+-                if (ImGui::Selectable(THEME_NAMES[i], selected)) {
++                if (Ui::Selectable(THEME_NAMES[i], selected)) {
+                     g_imgui_theme = i;
+                     apply_imgui_theme(g_imgui_theme);
+                     save_runtime_preferences();
+                 }
+-                if (selected) ImGui::SetItemDefaultFocus();
++                if (selected) Ui::SetItemDefaultFocus();
+             }
+-            ImGui::EndCombo();
++            Ui::EndCombo();
+         }
+ 
+-        ImGui::Spacing();
+-        ImGui::TextDisabled("Audio");
+-        if (ImGui::Checkbox("Mute", &g_audio_muted)) {
++        Ui::Spacing();
++        Ui::TextDisabled("Audio");
++        if (Ui::Checkbox("Mute", &g_audio_muted)) {
+             save_runtime_preferences();
+         }
+         int audio_volume_percent = (int)g_audio_volume_percent;
+-        if (ImGui::SliderInt("Master Volume (%)", &audio_volume_percent, 0, 200, "%d", ImGuiSliderFlags_NoInput)) {
++        if (Ui::SliderInt("Master Volume (%)", &audio_volume_percent, 0, 200, "%d", ImGuiSliderFlags_NoInput)) {
+             g_audio_volume_percent = (uint32_t)audio_volume_percent;
+             save_runtime_preferences();
+         }
+ 
+-        ImGui::Spacing();
+-        ImGui::TextDisabled("Look");
++        Ui::Spacing();
++        Ui::TextDisabled("Look");
+ 
+         /* Hardware Mode: per-game pref controlling how the cart's
+          * boot-time mode resolution shakes out. The cart's actual mode
+@@ -3548,15 +3677,15 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+             for (int i = 0; i < (int)IM_ARRAYSIZE(hw_mode_values); i++) {
+                 if (g_active_hardware_mode_pref == hw_mode_values[i]) { hw_mode_idx = i; break; }
+             }
+-            if (ImGui::Combo("Hardware Mode", &hw_mode_idx,
++            if (Ui::Combo("Hardware Mode", &hw_mode_idx,
+                              hw_mode_labels, IM_ARRAYSIZE(hw_mode_labels))) {
+                 g_active_hardware_mode_pref = hw_mode_values[hw_mode_idx];
+                 g_per_game_prefs[g_active_game_id]["hardware_mode"] =
+                     hardware_mode_pref_to_string(g_active_hardware_mode_pref);
+                 save_runtime_preferences();
+             }
+-            ImGui::SameLine();
+-            ImGui::TextDisabled("(restart needed)");
++            Ui::SameLine();
++            Ui::TextDisabled("(restart needed)");
+         }
+ 
+         /* Custom Palette: 4-color framebuffer post-remap that looks for
+@@ -3566,7 +3695,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+          * values never match and the remap is a silent no-op. */
+         if (g_active_hardware_mode_pref != GB_HARDWARE_MODE_CGB &&
+             g_active_hardware_mode_pref != GB_HARDWARE_MODE_GBA) {
+-            if (ImGui::Combo("Palette", &g_palette_idx, g_palette_names, IM_ARRAYSIZE(g_palette_names))) {
++            if (Ui::Combo("Palette", &g_palette_idx, g_palette_names, IM_ARRAYSIZE(g_palette_names))) {
+                 set_active_game_pref_int("palette", g_palette_idx);
+                 save_runtime_preferences();
+             }
+@@ -3599,7 +3728,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+             if (cgb_pal_idx < 0 || cgb_pal_idx >= (int)IM_ARRAYSIZE(cgb_pal_names)) {
+                 cgb_pal_idx = 0;
+             }
+-            if (ImGui::Combo("CGB BIOS Palette", &cgb_pal_idx,
++            if (Ui::Combo("CGB BIOS Palette", &cgb_pal_idx,
+                              cgb_pal_names, IM_ARRAYSIZE(cgb_pal_names))) {
+                 g_registered_ctx->cgb_compat_palette_override = cgb_pal_idx - 1;
+                 if (g_registered_ctx->ppu) {
+@@ -3621,7 +3750,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+         if (g_active_hardware_mode_pref == GB_HARDWARE_MODE_CGB ||
+             g_active_hardware_mode_pref == GB_HARDWARE_MODE_GBA) {
+             static const char* cc_names[] = { "Off", "GBC", "GBA" };
+-            if (ImGui::Combo("Color Correction", &g_color_correction,
++            if (Ui::Combo("Color Correction", &g_color_correction,
+                              cc_names, IM_ARRAYSIZE(cc_names))) {
+                 set_active_game_pref_int("color_correction", g_color_correction);
+                 save_runtime_preferences();
+@@ -3637,20 +3766,20 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+             int active = gb_shader_pipeline_active(g_shader_pipeline);
+             if (active < 0) active = 0;
+             const char* preview = gb_shader_pipeline_name(g_shader_pipeline, active);
+-            if (ImGui::BeginCombo("Shader", preview ? preview : "(none)")) {
++            if (Ui::BeginCombo("Shader", preview ? preview : "(none)")) {
+                 for (int i = 0; i < count; i++) {
+                     const char* name = gb_shader_pipeline_name(g_shader_pipeline, i);
+                     bool selected = (i == active);
+-                    if (ImGui::Selectable(name, selected)) {
++                    if (Ui::Selectable(name, selected)) {
+                         if (gb_shader_pipeline_set_active(g_shader_pipeline, i)) {
+                             g_active_shader_pref = name ? name : "";
+                             set_active_game_pref("shader", g_active_shader_pref);
+                             save_runtime_preferences();
+                         }
+                     }
+-                    if (selected) ImGui::SetItemDefaultFocus();
++                    if (selected) Ui::SetItemDefaultFocus();
+                 }
+-                ImGui::EndCombo();
++                Ui::EndCombo();
+             }
+         }
+ 
+@@ -3673,7 +3802,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+ 
+         if (show_sgb_colors_toggle) {
+             placed_any = true;
+-            if (ImGui::Checkbox("SGB Colors", &g_sgb_colors_pref)) {
++            if (Ui::Checkbox("SGB Colors", &g_sgb_colors_pref)) {
+                 if (g_registered_ctx && g_registered_ctx->sgb) {
+                     gb_sgb_set_display_palettes((GBSgbState*)g_registered_ctx->sgb,
+                                                 g_sgb_colors_pref);
+@@ -3683,9 +3812,9 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+             }
+         }
+         if (show_sgb_border_toggle) {
+-            if (placed_any) ImGui::SameLine();
++            if (placed_any) Ui::SameLine();
+             placed_any = true;
+-            if (ImGui::Checkbox("SGB Border", &g_sgb_cart_border_enabled)) {
++            if (Ui::Checkbox("SGB Border", &g_sgb_cart_border_enabled)) {
+                 if (g_registered_ctx && g_registered_ctx->sgb) {
+                     gb_sgb_set_display_border((GBSgbState*)g_registered_ctx->sgb,
+                                               g_sgb_cart_border_enabled);
+@@ -3696,9 +3825,9 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+             }
+         }
+         if (show_custom_border_toggle) {
+-            if (placed_any) ImGui::SameLine();
++            if (placed_any) Ui::SameLine();
+             placed_any = true;
+-            if (ImGui::Checkbox("Custom Border", &g_border_enabled)) {
++            if (Ui::Checkbox("Custom Border", &g_border_enabled)) {
+                 apply_border_change();
+                 set_active_game_pref_bool("custom_border", g_border_enabled);
+                 save_runtime_preferences();
+@@ -3709,15 +3838,15 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+          * present in the borders/ folder. */
+         if (show_custom_border_toggle) {
+             const bool combo_enabled = g_border_enabled;
+-            if (!combo_enabled) ImGui::BeginDisabled();
++            if (!combo_enabled) Ui::BeginDisabled();
+             const int count = (int)g_border_files.size();
+             if (g_border_idx < 0 || g_border_idx >= count) g_border_idx = 0;
+             const char* preview = (count > 0)
+                 ? g_border_files[g_border_idx].c_str() : "(none)";
+-            if (ImGui::BeginCombo("Border", preview)) {
++            if (Ui::BeginCombo("Border", preview)) {
+                 for (int i = 0; i < count; i++) {
+                     bool selected = (i == g_border_idx);
+-                    if (ImGui::Selectable(g_border_files[i].c_str(), selected)) {
++                    if (Ui::Selectable(g_border_files[i].c_str(), selected)) {
+                         if (i != g_border_idx) {
+                             g_border_idx = i;
+                             apply_border_change();
+@@ -3726,43 +3855,15 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                             save_runtime_preferences();
+                         }
+                     }
+-                    if (selected) ImGui::SetItemDefaultFocus();
++                    if (selected) Ui::SetItemDefaultFocus();
+                 }
+-                ImGui::EndCombo();
++                Ui::EndCombo();
+             }
+-            if (!combo_enabled) ImGui::EndDisabled();
++            if (!combo_enabled) Ui::EndDisabled();
+         } else {
+-            ImGui::PushTextWrapPos(0.0f);
+-            ImGui::TextDisabled("Drop 256x224 PNGs into a borders/ folder next to the executable or working directory, then restart for a custom screen border.");
+-            ImGui::PopTextWrapPos();
+-        }
+-
+-        /* Savestates */
+-        ImGui::Spacing();
+-        ImGui::TextDisabled("Savestates");
+-        int savestate_slot = g_savestate_slot + 1;
+-        if (ImGui::SliderInt("Active Slot", &savestate_slot, 1, GB_SAVESTATE_SLOT_COUNT, "%d", ImGuiSliderFlags_NoInput)) {
+-            g_savestate_slot = savestate_slot - 1;
+-            save_runtime_preferences();
+-        }
+-        if (ImGui::Button("Save State (F5)")) {
+-            save_savestate_slot(g_registered_ctx, g_savestate_slot);
+-        }
+-        ImGui::SameLine();
+-        if (ImGui::Button("Load State (F8)")) {
+-            load_savestate_slot(g_registered_ctx, g_savestate_slot);
+-        }
+-        ImGui::SameLine();
+-        if (ImGui::Button("Delete Slot")) {
+-            delete_savestate_slot(g_registered_ctx, g_savestate_slot);
+-        }
+-        {
+-            std::string savestate_path;
+-            const bool slot_exists = savestate_slot_exists(g_registered_ctx, g_savestate_slot, &savestate_path);
+-            ImGui::TextDisabled("Slot %d: %s", g_savestate_slot + 1, slot_exists ? "Present" : "Empty");
+-        }
+-        if (!g_savestate_status.empty()) {
+-            ImGui::TextWrapped("%s", g_savestate_status.c_str());
++            Ui::PushTextWrapPos(0.0f);
++            Ui::TextDisabled("Drop 256x224 PNGs into a borders/ folder next to the executable or working directory, then restart for a custom screen border.");
++            Ui::PopTextWrapPos();
+         }
+ 
+ #ifdef GBRT_HAVE_GBCAM
+@@ -3770,8 +3871,8 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+          * was built with GBRT_ENABLE_GBCAM, and only shown for carts that
+          * actually have the MBC $FC webcam hardware. */
+         if (g_registered_ctx && g_registered_ctx->mbc_type == 0xFC) {
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Camera");
++            Ui::Spacing();
++            Ui::TextDisabled("Camera");
+             static GBCamDevice cam_devs[16];
+             static int cam_count = -1;       /* -1 = not enumerated yet */
+             static int cam_selected_idx = -1;
+@@ -3788,7 +3889,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                 }
+             }
+             if (cam_count == 0) {
+-                ImGui::TextDisabled("No video devices detected.");
++                Ui::TextDisabled("No video devices detected.");
+             } else {
+                 /* Format each device's label as "<label> [<path>]". */
+                 static const char* cam_combo_items[16];
+@@ -3799,7 +3900,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                     cam_combo_items[i] = cam_combo_buf[i];
+                 }
+                 int prev = cam_selected_idx;
+-                if (ImGui::Combo("Device", &cam_selected_idx, cam_combo_items, cam_count)) {
++                if (Ui::Combo("Device", &cam_selected_idx, cam_combo_items, cam_count)) {
+                     if (cam_selected_idx != prev && cam_selected_idx >= 0 &&
+                         cam_selected_idx < cam_count) {
+                         gbcam_close();
+@@ -3813,8 +3914,8 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+         }
+ #endif
+ 
+-        ImGui::Spacing();
+-        ImGui::Separator();
++        Ui::Spacing();
++        Ui::Separator();
+ 
+         /* ============================================================
+          * Cheats: libretro .cht files dropped into cheats/<game_id>/
+@@ -3829,9 +3930,9 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+          * expanded, the header either shows the full cheat list
+          * (a .cht file was loaded) or a brief hint pointing the
+          * user at the cheats/ folder. */
+-        if (ImGui::CollapsingHeader("Cheats")) {
++        if (Ui::CollapsingHeader("Cheats")) {
+             if (gb_cheats_count() == 0) {
+-                ImGui::TextDisabled(
++                Ui::TextDisabled(
+                     "No .cht files found in cheats/%s/.\n"
+                     "Drop a libretro-database .cht file there and relaunch.",
+                     g_active_game_id.c_str());
+@@ -3845,16 +3946,16 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+             for (int i = 0; i < total; i++) {
+                 if (gb_cheats_get(i)->enabled) active++;
+             }
+-            ImGui::TextDisabled("Loaded %d cheats from cheats/%s/  (active: %d)",
++            Ui::TextDisabled("Loaded %d cheats from cheats/%s/  (active: %d)",
+                                 total, g_active_game_id.c_str(), active);
+-            if (ImGui::InputText("Search##cheats",
++            if (Ui::InputText("Search##cheats",
+                                  cheat_filter, sizeof(cheat_filter))) {
+                 /* Reset to page 1 on filter change so the user isn't
+                  * stranded on a page that no longer has matches. */
+                 cheat_page = 0;
+             }
+-            ImGui::SameLine();
+-            if (ImGui::Button("Disable All##cheats")) {
++            Ui::SameLine();
++            if (Ui::Button("Disable All##cheats")) {
+                 gb_cheats_disable_all(g_registered_ctx);
+             }
+ 
+@@ -3908,8 +4009,8 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                 int i = filtered_indices[j];
+                 const GBCheat* c = gb_cheats_get(i);
+                 bool on = c->enabled;
+-                ImGui::PushID(i);
+-                if (ImGui::Checkbox(c->description, &on)) {
++                Ui::PushID(i);
++                if (Ui::Checkbox(c->description, &on)) {
+                     gb_cheats_set_enabled(g_registered_ctx, i, on);
+                 }
+                 /* Edit button opens a popup with per-op value
+@@ -3917,20 +4018,20 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                  * value byte is a placeholder (e.g. "Rival Name
+                  * Mod Slot N" ships value $50 -- the name-terminator
+                  * -- so the user can plug in the actual char byte). */
+-                ImGui::SameLine();
+-                if (ImGui::Button("...##cheat_edit")) {
+-                    ImGui::OpenPopup("cheat_editor");
++                Ui::SameLine();
++                if (Ui::Button("...##cheat_edit")) {
++                    Ui::OpenPopup("cheat_editor");
+                 }
+-                if (ImGui::BeginPopup("cheat_editor")) {
+-                    ImGui::TextDisabled("%s", c->description);
+-                    ImGui::Separator();
++                if (Ui::BeginPopup("cheat_editor")) {
++                    Ui::TextDisabled("%s", c->description);
++                    Ui::Separator();
+                     for (int k = 0; k < c->op_count; k++) {
+                         char val_buf[8];
+                         snprintf(val_buf, sizeof(val_buf), "%02X",
+                                  c->ops[k].value);
+-                        ImGui::PushID(k);
+-                        ImGui::SetNextItemWidth(60.0f);
+-                        if (ImGui::InputText("Value##op",
++                        Ui::PushID(k);
++                        Ui::SetNextItemWidth(60.0f);
++                        if (Ui::InputText("Value##op",
+                                              val_buf, sizeof(val_buf),
+                                              ImGuiInputTextFlags_CharsHexadecimal |
+                                              ImGuiInputTextFlags_CharsUppercase)) {
+@@ -3940,44 +4041,44 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                                                        i, k, (uint8_t)v);
+                             }
+                         }
+-                        ImGui::SameLine();
++                        Ui::SameLine();
+                         const char* kind = (c->ops[k].type ==
+                                             GB_CHEAT_OP_GAMESHARK)
+                                            ? "RAM" : "ROM";
+-                        ImGui::TextDisabled("at $%04X (%s)",
++                        Ui::TextDisabled("at $%04X (%s)",
+                                             c->ops[k].address, kind);
+-                        ImGui::PopID();
++                        Ui::PopID();
+                     }
+-                    ImGui::Separator();
+-                    if (ImGui::Button("Close##cheat_editor")) {
+-                        ImGui::CloseCurrentPopup();
++                    Ui::Separator();
++                    if (Ui::Button("Close##cheat_editor")) {
++                        Ui::CloseCurrentPopup();
+                     }
+-                    ImGui::EndPopup();
++                    Ui::EndPopup();
+                 }
+-                ImGui::PopID();
++                Ui::PopID();
+             }
+             if (filtered_count == 0) {
+-                ImGui::TextDisabled("(no matches)");
++                Ui::TextDisabled("(no matches)");
+             }
+ 
+-            ImGui::Spacing();
+-            if (ImGui::Button("< Prev##cheat_page") && cheat_page > 0) {
++            Ui::Spacing();
++            if (Ui::Button("< Prev##cheat_page") && cheat_page > 0) {
+                 cheat_page--;
+             }
+-            ImGui::SameLine();
+-            ImGui::Text("Page %d / %d   (%d match%s)",
++            Ui::SameLine();
++            Ui::Text("Page %d / %d   (%d match%s)",
+                         cheat_page + 1, page_count,
+                         filtered_count, filtered_count == 1 ? "" : "es");
+-            ImGui::SameLine();
+-            if (ImGui::Button("Next >##cheat_page") &&
++            Ui::SameLine();
++            if (Ui::Button("Next >##cheat_page") &&
+                 cheat_page < page_count - 1) {
+                 cheat_page++;
+             }
+             }
+         }
+ 
+-        ImGui::Spacing();
+-        ImGui::Separator();
++        Ui::Spacing();
++        Ui::Separator();
+ 
+         /* ============================================================
+          * Network: identity, LAN auto-discovery, direct host:port join,
+@@ -3985,7 +4086,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+          * traffic always rides serial_link.{c,h}; this section is just
+          * the different ways of finding a peer.
+          * ========================================================== */
+-        if (ImGui::CollapsingHeader("Network")) {
++        if (Ui::CollapsingHeader("Network")) {
+             const float lan_ui_scale = imgui_io.FontGlobalScale;
+ 
+             /* Keep relay status flags in sync with the underlying link
+@@ -3996,8 +4097,8 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+ 
+             /* Status line at the top so you always know where you stand. */
+             if (gb_serial_link_is_ready()) {
+-                ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Link active (BGB v1.4)");
+-                if (ImGui::Button("Disconnect")) {
++                Ui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Link active (BGB v1.4)");
++                if (Ui::Button("Disconnect")) {
+                     gb_serial_link_shutdown();
+                     g_link_listening = false;
+                     g_relay_hosting = false;
+@@ -4005,27 +4106,27 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                     g_link_status_text.clear();
+                 }
+             } else if (g_link_listening) {
+-                ImGui::TextDisabled("Listening on TCP :%d - waiting for peer", g_link_port_pref);
++                Ui::TextDisabled("Listening on TCP :%d - waiting for peer", g_link_port_pref);
+             } else if (!g_link_status_text.empty()) {
+-                ImGui::TextDisabled("%s", g_link_status_text.c_str());
++                Ui::TextDisabled("%s", g_link_status_text.c_str());
+             }
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("You");
+-            if (ImGui::InputText("Nickname", g_link_nickname_edit, sizeof(g_link_nickname_edit),
++            Ui::Spacing();
++            Ui::TextDisabled("You");
++            if (Ui::InputText("Nickname", g_link_nickname_edit, sizeof(g_link_nickname_edit),
+                                  ImGuiInputTextFlags_EnterReturnsTrue)) {
+                 gb_lan_set_self_nickname(g_link_nickname_edit);
+             }
+-            ImGui::SameLine();
+-            if (ImGui::Button("Apply")) {
++            Ui::SameLine();
++            if (Ui::Button("Apply")) {
+                 gb_lan_set_self_nickname(g_link_nickname_edit);
+             }
+-            ImGui::TextDisabled("UUID: %s", gb_lan_self_uuid());
++            Ui::TextDisabled("UUID: %s", gb_lan_self_uuid());
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Local network");
++            Ui::Spacing();
++            Ui::TextDisabled("Local network");
+             bool lan_on = g_lan_enabled_pref;
+-            if (ImGui::Checkbox("Auto-discover peers", &lan_on)) {
++            if (Ui::Checkbox("Auto-discover peers", &lan_on)) {
+                 gb_lan_set_enabled(lan_on);
+                 /* If turning on failed (no usable network interface, UDP
+                  * port already taken), gb_lan_set_enabled returns
+@@ -4043,10 +4144,10 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                 }
+                 save_runtime_preferences();
+             }
+-            ImGui::TextDisabled("Broadcasts your nickname on UDP :8766. Off by default.");
++            Ui::TextDisabled("Broadcasts your nickname on UDP :8766. Off by default.");
+ 
+             int net_port = g_link_port_pref;
+-            if (ImGui::InputInt("My TCP port", &net_port, 1, 100, ImGuiInputTextFlags_EnterReturnsTrue)) {
++            if (Ui::InputInt("My TCP port", &net_port, 1, 100, ImGuiInputTextFlags_EnterReturnsTrue)) {
+                 if (net_port > 0 && net_port < 65536) {
+                     g_link_port_pref = net_port;
+                     gb_lan_set_advertised_port((uint16_t)net_port);
+@@ -4054,7 +4155,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                 }
+             }
+             if (!g_link_listening) {
+-                if (ImGui::Button("Host (start listening)")) {
++                if (Ui::Button("Host (start listening)")) {
+                     if (gb_serial_link_start_listen((uint16_t)g_link_port_pref)) {
+                         g_link_listening = true;
+                         g_link_status_text = "Listening, waiting for peer...";
+@@ -4063,77 +4164,77 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                     }
+                 }
+             } else {
+-                if (ImGui::Button("Stop hosting")) {
++                if (Ui::Button("Stop hosting")) {
+                     gb_serial_link_shutdown();
+                     g_link_listening = false;
+                     g_link_status_text.clear();
+                 }
+             }
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Discovered peers");
++            Ui::Spacing();
++            Ui::TextDisabled("Discovered peers");
+             if (!gb_lan_is_enabled()) {
+-                ImGui::TextDisabled("(turn on auto-discover to see peers)");
++                Ui::TextDisabled("(turn on auto-discover to see peers)");
+             } else {
+                 GBLanPeer net_peers[16];
+                 size_t np = gb_lan_get_peers(net_peers, 16);
+                 if (np == 0) {
+-                    ImGui::TextDisabled("(searching... peers appear within a few seconds)");
+-                } else if (ImGui::BeginTable("peers", 4,
++                    Ui::TextDisabled("(searching... peers appear within a few seconds)");
++                } else if (Ui::BeginTable("peers", 4,
+                                              ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
+-                    ImGui::TableSetupColumn("Nickname", ImGuiTableColumnFlags_WidthStretch);
+-                    ImGui::TableSetupColumn("Address",  ImGuiTableColumnFlags_WidthFixed, 170.0f * lan_ui_scale);
+-                    ImGui::TableSetupColumn("Status",   ImGuiTableColumnFlags_WidthFixed, 110.0f * lan_ui_scale);
+-                    ImGui::TableSetupColumn("Action",   ImGuiTableColumnFlags_WidthFixed, 110.0f * lan_ui_scale);
+-                    ImGui::TableHeadersRow();
++                    Ui::TableSetupColumn("Nickname", ImGuiTableColumnFlags_WidthStretch);
++                    Ui::TableSetupColumn("Address",  ImGuiTableColumnFlags_WidthFixed, 170.0f * lan_ui_scale);
++                    Ui::TableSetupColumn("Status",   ImGuiTableColumnFlags_WidthFixed, 110.0f * lan_ui_scale);
++                    Ui::TableSetupColumn("Action",   ImGuiTableColumnFlags_WidthFixed, 110.0f * lan_ui_scale);
++                    Ui::TableHeadersRow();
+                     const bool any_link = gb_serial_link_is_ready();
+                     const char* current_peer_ip = gb_serial_link_peer_ip();
+                     for (size_t i = 0; i < np; i++) {
+                         const bool is_connected_peer = any_link && current_peer_ip && current_peer_ip[0] &&
+                                                        strcmp(current_peer_ip, net_peers[i].ip) == 0;
+-                        ImGui::TableNextRow();
+-                        ImGui::TableNextColumn(); ImGui::TextUnformatted(net_peers[i].nickname);
+-                        ImGui::TableNextColumn(); ImGui::Text("%s:%u", net_peers[i].ip, (unsigned)net_peers[i].bgb_port);
+-                        ImGui::TableNextColumn();
++                        Ui::TableNextRow();
++                        Ui::TableNextColumn(); Ui::TextUnformatted(net_peers[i].nickname);
++                        Ui::TableNextColumn(); Ui::Text("%s:%u", net_peers[i].ip, (unsigned)net_peers[i].bgb_port);
++                        Ui::TableNextColumn();
+                         if (is_connected_peer) {
+-                            ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Connected");
++                            Ui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Connected");
+                         } else {
+-                            ImGui::TextDisabled("Not connected");
++                            Ui::TextDisabled("Not connected");
+                         }
+-                        ImGui::TableNextColumn();
+-                        ImGui::PushID((int)i);
++                        Ui::TableNextColumn();
++                        Ui::PushID((int)i);
+                         if (is_connected_peer) {
+-                            if (ImGui::Button("Disconnect")) {
++                            if (Ui::Button("Disconnect")) {
+                                 gb_serial_link_shutdown();
+                                 g_link_listening = false;
+                                 g_link_status_text.clear();
+                             }
+                         } else if (any_link) {
+-                            ImGui::BeginDisabled();
+-                            ImGui::Button("Connect");
+-                            ImGui::EndDisabled();
+-                        } else if (ImGui::Button("Connect")) {
++                            Ui::BeginDisabled();
++                            Ui::Button("Connect");
++                            Ui::EndDisabled();
++                        } else if (Ui::Button("Connect")) {
+                             if (gb_serial_link_start_connect(net_peers[i].ip, net_peers[i].bgb_port)) {
+                                 g_link_status_text = std::string("Connecting to ") + net_peers[i].nickname + "...";
+                             } else {
+                                 g_link_status_text = std::string("Connect failed: ") + net_peers[i].ip;
+                             }
+                         }
+-                        ImGui::PopID();
++                        Ui::PopID();
+                     }
+-                    ImGui::EndTable();
++                    Ui::EndTable();
+                 }
+             }
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Direct connect");
+-            ImGui::PushItemWidth(180.0f * lan_ui_scale);
+-            ImGui::InputText("Host", g_link_manual_host, sizeof(g_link_manual_host));
+-            ImGui::SameLine();
+-            ImGui::InputText("Port", g_link_manual_port, sizeof(g_link_manual_port));
+-            ImGui::PopItemWidth();
+-            ImGui::SameLine();
+-            if (ImGui::Button("Join##direct")) {
++            Ui::Spacing();
++            Ui::TextDisabled("Direct connect");
++            Ui::PushItemWidth(180.0f * lan_ui_scale);
++            Ui::InputText("Host", g_link_manual_host, sizeof(g_link_manual_host));
++            Ui::SameLine();
++            Ui::InputText("Port", g_link_manual_port, sizeof(g_link_manual_port));
++            Ui::PopItemWidth();
++            Ui::SameLine();
++            if (Ui::Button("Join##direct")) {
+                 int mp = atoi(g_link_manual_port);
+                 if (mp > 0 && mp < 65536 && g_link_manual_host[0]) {
+                     if (gb_serial_link_start_connect(g_link_manual_host, (uint16_t)mp)) {
+@@ -4144,31 +4245,31 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                 }
+             }
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Rendezvous server (internet play)");
+-            ImGui::InputText("Server URL", g_relay_url, sizeof(g_relay_url));
++            Ui::Spacing();
++            Ui::TextDisabled("Rendezvous server (internet play)");
++            Ui::InputText("Server URL", g_relay_url, sizeof(g_relay_url));
+ 
+             const bool have_url = (g_relay_url[0] != '\0');
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Host Server");
+-            ImGui::SameLine();
++            Ui::Spacing();
++            Ui::TextDisabled("Host Server");
++            Ui::SameLine();
+             if (g_relay_hosting) {
+-                ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Hosting");
++                Ui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Hosting");
+             } else {
+-                ImGui::TextUnformatted("Not hosting");
+-            }
+-            if (!have_url) ImGui::BeginDisabled();
+-            ImGui::PushItemWidth(220.0f * lan_ui_scale);
+-            ImGui::InputText("Room name", g_relay_code, sizeof(g_relay_code));
+-            ImGui::PopItemWidth();
+-            ImGui::SameLine();
+-            if (ImGui::Button("Random")) {
++                Ui::TextUnformatted("Not hosting");
++            }
++            if (!have_url) Ui::BeginDisabled();
++            Ui::PushItemWidth(220.0f * lan_ui_scale);
++            Ui::InputText("Room name", g_relay_code, sizeof(g_relay_code));
++            Ui::PopItemWidth();
++            Ui::SameLine();
++            if (Ui::Button("Random")) {
+                 generate_random_room_code(g_relay_code, sizeof(g_relay_code));
+             }
+-            ImGui::SameLine();
++            Ui::SameLine();
+             const bool can_host = have_url && (g_relay_code[0] != '\0');
+-            if (ImGui::Button("Host via Relay")) {
++            if (Ui::Button("Host via Relay")) {
+                 if (!can_host) {
+                     g_relay_status = have_url
+                         ? "Type a room name (or click Random) before hosting."
+@@ -4208,15 +4309,15 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                 }
+             }
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Join Server");
+-            ImGui::SameLine();
++            Ui::Spacing();
++            Ui::TextDisabled("Join Server");
++            Ui::SameLine();
+             if (g_relay_joined) {
+-                ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Joined");
++                Ui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Joined");
+             } else {
+-                ImGui::TextUnformatted("Not joined");
++                Ui::TextUnformatted("Not joined");
+             }
+-            if (ImGui::Button("Refresh list")) {
++            if (Ui::Button("Refresh list")) {
+                 GBRelayRoomInfo rooms[64];
+                 GBRelayListResult lr = gb_relay_list_rooms(g_relay_url, rooms, 64);
+                 if (!lr.ok) {
+@@ -4231,8 +4332,8 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                                           (lr.count == 1 ? " open room." : " open rooms.");
+                 }
+             }
+-            ImGui::SameLine();
+-            ImGui::PushItemWidth(220.0f * lan_ui_scale);
++            Ui::SameLine();
++            Ui::PushItemWidth(220.0f * lan_ui_scale);
+             std::string preview;
+             if (g_relay_room_pick >= 0 && g_relay_room_pick < (int)g_relay_rooms.size()) {
+                 const GBRelayRoomInfo& r = g_relay_rooms[g_relay_room_pick];
+@@ -4242,7 +4343,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+             } else {
+                 preview = "(pick one)";
+             }
+-            if (ImGui::BeginCombo("##relay_rooms", preview.c_str())) {
++            if (Ui::BeginCombo("##relay_rooms", preview.c_str())) {
+                 for (int i = 0; i < (int)g_relay_rooms.size(); i++) {
+                     const GBRelayRoomInfo& r = g_relay_rooms[i];
+                     char label[160];
+@@ -4254,19 +4355,19 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                                  r.code, r.age_seconds);
+                     }
+                     bool selected = (i == g_relay_room_pick);
+-                    if (ImGui::Selectable(label, selected)) {
++                    if (Ui::Selectable(label, selected)) {
+                         g_relay_room_pick = i;
+                         snprintf(g_relay_code, sizeof(g_relay_code), "%s", r.code);
+                     }
+-                    if (selected) ImGui::SetItemDefaultFocus();
++                    if (selected) Ui::SetItemDefaultFocus();
+                 }
+-                ImGui::EndCombo();
++                Ui::EndCombo();
+             }
+-            ImGui::PopItemWidth();
+-            ImGui::SameLine();
++            Ui::PopItemWidth();
++            Ui::SameLine();
+             const bool can_join = have_url && g_relay_room_pick >= 0 &&
+                                   g_relay_room_pick < (int)g_relay_rooms.size();
+-            if (ImGui::Button("Join##relay")) {
++            if (Ui::Button("Join##relay")) {
+                 if (!can_join) {
+                     g_relay_status = have_url
+                         ? "Pick a room from the dropdown first (or hit Refresh list)."
+@@ -4303,10 +4404,10 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                 }
+             }
+             if (!g_relay_list_status.empty()) {
+-                ImGui::TextDisabled("%s", g_relay_list_status.c_str());
++                Ui::TextDisabled("%s", g_relay_list_status.c_str());
+             }
+             if (have_url) {
+-                if (ImGui::SmallButton("Forget my room")) {
++                if (Ui::SmallButton("Forget my room")) {
+                     if (g_relay_code[0]) {
+                         gb_relay_unregister(g_relay_url, g_relay_code, "host");
+                         gb_relay_unregister(g_relay_url, g_relay_code, "join");
+@@ -4316,39 +4417,39 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                     g_relay_status = "Removed from rendezvous server.";
+                 }
+             }
+-            if (!have_url) ImGui::EndDisabled();
++            if (!have_url) Ui::EndDisabled();
+ 
+             if (!g_relay_status.empty()) {
+-                ImGui::TextWrapped("%s", g_relay_status.c_str());
++                Ui::TextWrapped("%s", g_relay_status.c_str());
+             }
+             if (!have_url) {
+-                ImGui::TextDisabled("Fill in server URL to enable.");
++                Ui::TextDisabled("Fill in server URL to enable.");
+             }
+         }
+ 
+-        ImGui::Spacing();
+-        ImGui::Separator();
++        Ui::Spacing();
++        Ui::Separator();
+ 
+         /* ============================================================
+          * Advanced: tucked away. Display, audio plumbing, key bindings,
+          * diagnostics. Open it once to remap keys or pick an output
+          * device, then forget it exists.
+          * ========================================================== */
+-        if (ImGui::CollapsingHeader("Advanced")) {
++        if (Ui::CollapsingHeader("Advanced")) {
+             int window_w = 0;
+             int window_h = 0;
+             SDL_GetWindowSize(g_window, &window_w, &window_h);
+ 
+-            ImGui::TextDisabled("Display");
++            Ui::TextDisabled("Display");
+             int fullscreen_mode = g_fullscreen_mode;
+-            if (ImGui::Combo("Fullscreen",
++            if (Ui::Combo("Fullscreen",
+                              &fullscreen_mode,
+                              g_fullscreen_mode_names,
+                              IM_ARRAYSIZE(g_fullscreen_mode_names))) {
+                 set_fullscreen_mode(fullscreen_mode);
+             }
+             int scaling_mode = (int)g_render_scaling_mode;
+-            if (ImGui::Combo("Scaling Mode",
++            if (Ui::Combo("Scaling Mode",
+                              &scaling_mode,
+                              g_render_scaling_mode_names,
+                              IM_ARRAYSIZE(g_render_scaling_mode_names))) {
+@@ -4356,7 +4457,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                 update_game_viewport();
+             }
+             int filter_mode = (int)g_render_filter_mode;
+-            if (ImGui::Combo("Scale Filter",
++            if (Ui::Combo("Scale Filter",
+                              &filter_mode,
+                              g_render_filter_names,
+                              IM_ARRAYSIZE(g_render_filter_names))) {
+@@ -4366,7 +4467,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+ 
+             if (g_fullscreen_mode == 0) {
+                 int scale_idx = g_scale - 1;
+-                if (ImGui::Combo("Window Size",
++                if (Ui::Combo("Window Size",
+                                  &scale_idx,
+                                  g_scale_names,
+                                  IM_ARRAYSIZE(g_scale_names))) {
+@@ -4374,85 +4475,85 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                     apply_window_scale_preset();
+                 }
+             } else {
+-                ImGui::TextDisabled("Window Size disabled while fullscreen.");
++                Ui::TextDisabled("Window Size disabled while fullscreen.");
+             }
+-            if (ImGui::Checkbox("V-Sync", &g_vsync)) {
++            if (Ui::Checkbox("V-Sync", &g_vsync)) {
+                 SDL_GL_SetSwapInterval(g_vsync ? 1 : 0);
+             }
+-            ImGui::Checkbox("Show Overlay", &g_show_overlay);
+-            ImGui::Checkbox("Smooth Slow Frames", &g_smooth_lcd_transitions);
++            Ui::Checkbox("Show Overlay", &g_show_overlay);
++            Ui::Checkbox("Smooth Slow Frames", &g_smooth_lcd_transitions);
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Audio");
+-            if (ImGui::Checkbox("Enable Audio Output", &g_audio_output_enabled)) {
++            Ui::Spacing();
++            Ui::TextDisabled("Audio");
++            if (Ui::Checkbox("Enable Audio Output", &g_audio_output_enabled)) {
+                 reset_audio_output_buffer(true);
+                 save_runtime_preferences();
+             }
+-            if (ImGui::BeginCombo("Output Device", current_audio_output_device_label())) {
++            if (Ui::BeginCombo("Output Device", current_audio_output_device_label())) {
+                 bool selected_default = g_audio_target_device_name.empty();
+-                if (ImGui::Selectable("System Default", selected_default)) {
++                if (Ui::Selectable("System Default", selected_default)) {
+                     g_audio_target_device_name.clear();
+                     save_runtime_preferences();
+                     reopen_audio_output_device(true);
+                 }
+                 if (selected_default) {
+-                    ImGui::SetItemDefaultFocus();
++                    Ui::SetItemDefaultFocus();
+                 }
+                 for (size_t i = 0; i < g_audio_output_devices.size(); i++) {
+                     const bool selected = g_audio_output_devices[i] == g_audio_target_device_name;
+-                    if (ImGui::Selectable(g_audio_output_devices[i].c_str(), selected)) {
++                    if (Ui::Selectable(g_audio_output_devices[i].c_str(), selected)) {
+                         g_audio_target_device_name = g_audio_output_devices[i];
+                         save_runtime_preferences();
+                         reopen_audio_output_device(true);
+                     }
+                     if (selected) {
+-                        ImGui::SetItemDefaultFocus();
++                        Ui::SetItemDefaultFocus();
+                     }
+                 }
+-                ImGui::EndCombo();
++                Ui::EndCombo();
+             }
+             int audio_latency_ms = (int)g_audio_latency_ms;
+-            if (ImGui::SliderInt("Target Audio Latency (ms)", &audio_latency_ms, 20, 250, "%d", ImGuiSliderFlags_NoInput)) {
++            if (Ui::SliderInt("Target Audio Latency (ms)", &audio_latency_ms, 20, 250, "%d", ImGuiSliderFlags_NoInput)) {
+                 g_audio_latency_ms = (uint32_t)audio_latency_ms;
+                 recompute_audio_targets();
+                 reset_audio_output_buffer(true);
+                 save_runtime_preferences();
+             }
+-            if (ImGui::Button("Refresh Devices")) {
++            if (Ui::Button("Refresh Devices")) {
+                 refresh_audio_output_devices();
+             }
+-            ImGui::SameLine();
+-            if (ImGui::Button("Reconnect Audio")) {
++            Ui::SameLine();
++            if (Ui::Button("Reconnect Audio")) {
+                 reopen_audio_output_device(true);
+             }
+-            ImGui::SameLine();
+-            if (ImGui::Button("Clear Audio Buffer")) {
++            Ui::SameLine();
++            if (Ui::Button("Clear Audio Buffer")) {
+                 reset_audio_output_buffer(true);
+             }
+-            ImGui::TextDisabled("Active: %s", g_audio_active_device_name.empty() ? "Unavailable" : g_audio_active_device_name.c_str());
++            Ui::TextDisabled("Active: %s", g_audio_active_device_name.empty() ? "Unavailable" : g_audio_active_device_name.c_str());
+             if (!current_audio_output_device_available()) {
+-                ImGui::TextDisabled("Requested device unavailable; using default.");
++                Ui::TextDisabled("Requested device unavailable; using default.");
+             }
+-            ImGui::TextDisabled("Ring %u / %u  ·  %u Hz buf %u",
++            Ui::TextDisabled("Ring %u / %u  ·  %u Hz buf %u",
+                                 current_audio_ring_fill_samples(), current_audio_ring_capacity(),
+                                 g_audio_device_sample_rate, g_audio_device_buffer_samples);
+             if (effective_speed_percent() != 100) {
+-                ImGui::TextDisabled("Audio paused while Speed %% != 100.");
++                Ui::TextDisabled("Audio paused when speed is not 100%.");
+             }
+-            if (ImGui::Button("Reset Audio")) {
++            if (Ui::Button("Reset Audio")) {
+                 reset_runtime_audio_defaults();
+             }
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Controls");
++            Ui::Spacing();
++            Ui::TextDisabled("Controls");
+             if (!g_controller_name.empty()) {
+-                ImGui::Text("Controller: %s", g_controller_name.c_str());
+-                ImGui::TextDisabled("Profile: %s", controller_type_name(g_controller_type));
++                Ui::Text("Controller: %s", g_controller_name.c_str());
++                Ui::TextDisabled("Profile: %s", controller_type_name(g_controller_type));
+             } else {
+ #if defined(__ANDROID__)
+-                ImGui::TextDisabled("No controller detected. Controller mappings apply when one is connected.");
++                Ui::TextDisabled("No controller detected. Controller mappings apply when one is connected.");
+ #else
+-                ImGui::TextDisabled("No controller detected.");
++                Ui::TextDisabled("No controller detected.");
+ #endif
+             }
+             render_binding_editor("Keyboard Gameplay",
+@@ -4460,73 +4561,73 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                                   g_keyboard_bindings,
+                                   GB_INPUT_ACTION_RIGHT,
+                                   GB_INPUT_ACTION_FAST_FORWARD);
+-            ImGui::Spacing();
++            Ui::Spacing();
+             render_binding_editor("Controller Gameplay",
+                                   GB_CAPTURE_DEVICE_CONTROLLER,
+                                   g_controller_bindings,
+                                   GB_INPUT_ACTION_RIGHT,
+                                   GB_INPUT_ACTION_FAST_FORWARD);
+-            ImGui::Spacing();
++            Ui::Spacing();
+             render_binding_editor("Keyboard Shortcuts",
+                                   GB_CAPTURE_DEVICE_KEYBOARD,
+                                   g_keyboard_bindings,
+                                   GB_INPUT_ACTION_FAST_FORWARD,
+                                   GB_INPUT_ACTION_COUNT);
+-            ImGui::Spacing();
++            Ui::Spacing();
+             render_binding_editor("Controller Shortcuts",
+                                   GB_CAPTURE_DEVICE_CONTROLLER,
+                                   g_controller_bindings,
+                                   GB_INPUT_ACTION_FAST_FORWARD,
+                                   GB_INPUT_ACTION_COUNT);
+             if (g_binding_capture_active) {
+-                ImGui::Separator();
+-                ImGui::TextDisabled("Waiting for %s input for %s slot %d",
++                Ui::Separator();
++                Ui::TextDisabled("Waiting for %s input for %s slot %d",
+                                     g_binding_capture_device == GB_CAPTURE_DEVICE_KEYBOARD ? "keyboard" : "controller",
+                                     g_input_action_names[g_binding_capture_action],
+                                     g_binding_capture_slot + 1);
+-                if (ImGui::Button("Cancel Capture")) {
++                if (Ui::Button("Cancel Capture")) {
+                     cancel_binding_capture();
+                 }
+             }
+-            if (ImGui::Button("Reset Controls")) {
++            if (Ui::Button("Reset Controls")) {
+                 reset_runtime_control_defaults();
+             }
+-            ImGui::TextDisabled("Shortcuts: fast forward, max speed, savestates, overlay, mute, menu.");
++            Ui::TextDisabled("Shortcuts: fast forward, max speed, savestates, overlay, mute, menu.");
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Diagnostics");
+-            ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+-            ImGui::Text("Window: %d x %d  ·  Viewport: %d x %d (%.2fx)",
++            Ui::Spacing();
++            Ui::TextDisabled("Diagnostics");
++            Ui::Text("FPS: %.1f", Ui::GetIO().Framerate);
++            Ui::Text("Window: %d x %d  ·  Viewport: %d x %d (%.2fx)",
+                         window_w, window_h,
+                         g_game_viewport.w, g_game_viewport.h,
+                         (double)g_game_viewport.w / (double)GB_SCREEN_WIDTH);
+             if (has_interpreter_activity(g_registered_ctx)) {
+                 const GBInterpreterHotspot* hotspot = &g_registered_ctx->interpreter_hotspots[0];
+-                ImGui::Text("Frame Fallbacks: %u", g_registered_ctx->frame_dispatch_fallbacks);
+-                ImGui::Text("Total Fallbacks: %llu",
++                Ui::Text("Frame Fallbacks: %u", g_registered_ctx->frame_dispatch_fallbacks);
++                Ui::Text("Total Fallbacks: %llu",
+                             (unsigned long long)g_registered_ctx->total_dispatch_fallbacks);
+-                ImGui::Text("Interp Instr: frame %llu total %llu",
++                Ui::Text("Interp Instr: frame %llu total %llu",
+                             (unsigned long long)g_registered_ctx->frame_interpreter_instructions,
+                             (unsigned long long)g_registered_ctx->total_interpreter_instructions);
+                 if (hotspot->valid && hotspot->entries > 0) {
+-                    ImGui::Text("Top Hotspot: %03X:%04X (%llu hits)",
++                    Ui::Text("Top Hotspot: %03X:%04X (%llu hits)",
+                                 hotspot->bank, hotspot->addr,
+                                 (unsigned long long)hotspot->entries);
+                 }
+                 if (g_registered_ctx->has_unimplemented_interpreter_opcode) {
+-                    ImGui::Text("Coverage Gap: %02X at %03X:%04X",
++                    Ui::Text("Coverage Gap: %02X at %03X:%04X",
+                                 g_registered_ctx->last_unimplemented_opcode,
+                                 g_registered_ctx->last_unimplemented_bank,
+                                 g_registered_ctx->last_unimplemented_addr);
+                 }
+             }
+ 
+-            ImGui::Spacing();
+-            ImGui::TextDisabled("Toggle menu: %s", controller_menu_hint_text());
++            Ui::Spacing();
++            Ui::TextDisabled("Toggle menu: %s", controller_menu_hint_text());
+ #if defined(__ANDROID__)
+-            ImGui::TextDisabled("Android Back / Escape also opens or closes the menu.");
++            Ui::TextDisabled("Android Back / Escape also opens or closes the menu.");
+ #else
+-            ImGui::TextDisabled("Escape also opens or closes the menu.");
++            Ui::TextDisabled("Escape also opens or closes the menu.");
+ #endif
+         }
+ 
+@@ -4535,22 +4636,20 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+          * (e.g. the Pokémon repo) implements game_draw_overlay() to add its
+          * own ImGui sections. This is where the former built-in "Pokemon
+          * Options" CollapsingHeader now lives, moved out of the core. */
+-        game_draw_overlay(g_registered_ctx);
+-
+-        ImGui::EndChild();
+-        ImGui::Separator();
++        Ui::EndChild();
++        Ui::Separator();
+ 
+         const int footer_button_count = g_launcher_return_enabled ? 3 : 2;
+         const float footer_button_width =
+-            (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * (footer_button_count - 1)) /
++            (Ui::GetContentRegionAvail().x - Ui::GetStyle().ItemSpacing.x * (footer_button_count - 1)) /
+             (float)footer_button_count;
+-        if (ImGui::Button("Resume", ImVec2(footer_button_width, 0.0f))) {
++        if (Ui::Button("Resume", ImVec2(footer_button_width, 0.0f))) {
+             g_show_menu = false;
+         }
+ 
+         if (g_launcher_return_enabled) {
+-            ImGui::SameLine();
+-            if (ImGui::Button("Return to Launcher", ImVec2(footer_button_width, 0.0f))) {
++            Ui::SameLine();
++            if (Ui::Button("Return to Launcher", ImVec2(footer_button_width, 0.0f))) {
+                 g_exit_action = GB_PLATFORM_EXIT_RETURN_TO_LAUNCHER;
+                 SDL_Event quit_event;
+                 quit_event.type = SDL_QUIT;
+@@ -4565,8 +4664,8 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+              * has translation logic for RETURN_TO_LAUNCHER → exit code 64);
+              * instead we set a separate flag the launcher reads after the
+              * cart's main_fn returns. */
+-            ImGui::SameLine();
+-            if (ImGui::Button("Restart Game", ImVec2(footer_button_width, 0.0f))) {
++            Ui::SameLine();
++            if (Ui::Button("Restart Game", ImVec2(footer_button_width, 0.0f))) {
+                 g_restart_game_requested = true;
+                 g_exit_action = GB_PLATFORM_EXIT_RESTART_GAME;
+                 SDL_Event quit_event;
+@@ -4575,69 +4674,69 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+             }
+         }
+ 
+-        ImGui::SameLine();
+-        if (ImGui::Button("Quit", ImVec2(footer_button_width, 0.0f))) {
++        Ui::SameLine();
++        if (Ui::Button("Quit", ImVec2(footer_button_width, 0.0f))) {
+             g_exit_action = GB_PLATFORM_EXIT_QUIT;
+             SDL_Event quit_event;
+             quit_event.type = SDL_QUIT;
+             SDL_PushEvent(&quit_event);
+         }
+-        ImGui::End();
+-        ImGui::PopStyleVar(6);
++        Ui::End();
++        Ui::PopStyleVar(6);
+     } else if (g_show_overlay) {
+-        ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_Always);
+-        ImGui::SetNextWindowBgAlpha(0.35f);
+-        if (ImGui::Begin("Overlay", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav)) {
++        Ui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_Always);
++        Ui::SetNextWindowBgAlpha(0.35f);
++        if (Ui::Begin("Overlay", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav)) {
+             update_audio_stats_from_ring();
+-            ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+-            ImGui::Text("%s", overlay_menu_hint_text());
+-            ImGui::Text("%s", overlay_visibility_hint_text());
+-            ImGui::Text("Viewport: %d x %d (%s)",
++            Ui::Text("FPS: %.1f", Ui::GetIO().Framerate);
++            Ui::Text("%s", overlay_menu_hint_text());
++            Ui::Text("%s", overlay_visibility_hint_text());
++            Ui::Text("Viewport: %d x %d (%s)",
+                         g_game_viewport.w,
+                         g_game_viewport.h,
+                         g_render_scaling_mode_names[(int)g_render_scaling_mode]);
+             if (g_timing_frame_count > 0) {
+                 float avg_render = (float)(g_timing_render_total / g_timing_frame_count);
+                 float avg_vsync = (float)(g_timing_vsync_total / g_timing_frame_count);
+-                ImGui::Text("Render: %.1fms, VSync: %.1fms", avg_render, avg_vsync);
+-                ImGui::Text("Upload: %.2f Compose: %.2f Present: %.2f",
++                Ui::Text("Render: %.1fms, VSync: %.1fms", avg_render, avg_vsync);
++                Ui::Text("Upload: %.2f Compose: %.2f Present: %.2f",
+                             (float)g_last_timing.upload_ms,
+                             (float)g_last_timing.compose_ms,
+                             (float)g_last_timing.present_ms);
+-                ImGui::Text("AudioBuf: %u/%u, Underruns:%u",
++                Ui::Text("AudioBuf: %u/%u, Underruns:%u",
+                             current_audio_ring_fill_samples(),
+                             current_audio_ring_capacity(),
+                             current_audio_underruns());
+-                ImGui::Text("Smooth Slow Frames: %s", g_smooth_lcd_transitions ? "On" : "Off");
+-                ImGui::TextUnformatted(audio_stats_get_summary());
++                Ui::Text("Smooth Slow Frames: %s", g_smooth_lcd_transitions ? "On" : "Off");
++                Ui::TextUnformatted(audio_stats_get_summary());
+                 if (has_interpreter_activity(g_registered_ctx)) {
+                     const GBInterpreterHotspot* hotspot = &g_registered_ctx->interpreter_hotspots[0];
+-                    ImGui::Separator();
+-                    ImGui::Text("Interp: frame %u total %llu entries %llu",
++                    Ui::Separator();
++                    Ui::Text("Interp: frame %u total %llu entries %llu",
+                                 g_registered_ctx->frame_dispatch_fallbacks,
+                                 (unsigned long long)g_registered_ctx->total_dispatch_fallbacks,
+                                 (unsigned long long)g_registered_ctx->total_interpreter_entries);
+                     if (hotspot->valid && hotspot->entries > 0) {
+-                        ImGui::Text("Hotspot: %03X:%04X (%llu hits)",
++                        Ui::Text("Hotspot: %03X:%04X (%llu hits)",
+                                     hotspot->bank,
+                                     hotspot->addr,
+                                     (unsigned long long)hotspot->entries);
+                     }
+                 }
+             }
+-            ImGui::End();
++            Ui::End();
+         }
+     }
+ 
+     /* FPS overlay last so it draws on top of the menu (and over any
+      * border/letterbox the game viewport leaves around the edges). */
+     if (g_show_fps) {
+-        ImGuiIO& fps_io = ImGui::GetIO();
++        ImGuiIO& fps_io = Ui::GetIO();
+         const float pad = 8.0f * fps_io.FontGlobalScale;
+-        ImGui::SetNextWindowPos(ImVec2(fps_io.DisplaySize.x - pad, pad),
++        Ui::SetNextWindowPos(ImVec2(fps_io.DisplaySize.x - pad, pad),
+                                 ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+-        ImGui::SetNextWindowBgAlpha(0.55f);
+-        if (ImGui::Begin("##fps_overlay", NULL,
++        Ui::SetNextWindowBgAlpha(0.55f);
++        if (Ui::Begin("##fps_overlay", NULL,
+                          ImGuiWindowFlags_NoDecoration |
+                          ImGuiWindowFlags_AlwaysAutoResize |
+                          ImGuiWindowFlags_NoSavedSettings |
+@@ -4645,16 +4744,16 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+                          ImGuiWindowFlags_NoNav |
+                          ImGuiWindowFlags_NoMove |
+                          ImGuiWindowFlags_NoInputs)) {
+-            ImGui::Text("%.1f FPS", g_guest_fps);
++            Ui::Text("%.1f FPS", g_guest_fps);
+         }
+-        ImGui::End();
++        Ui::End();
+     }
+ 
+ #ifdef RECOMP_LAUNCHER
+     recomp_runtime_ui_render_imgui(g_runtime_ui);
+ #endif
+-    ImGui::Render();
+-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
++    Ui::Render();
++    ImGui_ImplOpenGL3_RenderDrawData(Ui::GetDrawData());
+     g_last_timing.compose_ms = sdl_now_ms() - compose_start_ms;
+ 
+     double present_start_ms = sdl_now_ms();
+@@ -4669,6 +4768,7 @@ static void render_frame_internal(const uint32_t* framebuffer, bool count_guest_
+  * ========================================================================== */
+ 
+ void gb_platform_shutdown(void) {
++    game_on_host_event(g_registered_ctx,"shutdown");
+     gb_serial_link_shutdown();
+     gb_lan_shutdown();
+     close_input_record_file();
+@@ -4679,15 +4779,16 @@ void gb_platform_shutdown(void) {
+     clear_controller_state();
+     g_binding_capture_active = false;
+     g_binding_capture_device = GB_CAPTURE_DEVICE_NONE;
++    invalidate_savestate_preview_texture();
+     
+-    if (ImGui::GetCurrentContext() != NULL) {
++    if (Ui::GetCurrentContext() != NULL) {
+ #ifdef RECOMP_LAUNCHER
+         recomp_runtime_ui_destroy(g_runtime_ui);
+         g_runtime_ui = NULL;
+ #endif
+         ImGui_ImplOpenGL3_Shutdown();
+         ImGui_ImplSDL2_Shutdown();
+-        ImGui::DestroyContext();
++        Ui::DestroyContext();
+     }
+ 
+     /* Tear down GL-owned objects before the context goes away. */
+@@ -5250,8 +5351,8 @@ bool gb_platform_init(int scale) {
+ 
+     // Setup Dear ImGui context
+     IMGUI_CHECKVERSION();
+-    ImGui::CreateContext();
+-    ImGuiIO& io = ImGui::GetIO(); (void)io;
++    Ui::CreateContext();
++    ImGuiIO& io = Ui::GetIO(); (void)io;
+     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+ 
+@@ -5659,6 +5760,7 @@ static Uint32 injection_window_id(void) {
+ extern "C" bool gb_platform_is_headless(void) { return g_headless_mode; }
+ 
+ extern "C" void gb_platform_pump_paused_events(void) {
++    game_on_host_event(g_last_poll_ctx,"idle");
+     if (g_benchmark_mode && !g_headless_mode && !g_injected_event_pending) {
+         /* Plain benchmark mode has no window and nothing to pump. */
+         return;
+@@ -5669,7 +5771,7 @@ extern "C" void gb_platform_pump_paused_events(void) {
+         if (event.type == SDL_QUIT) exit(0);
+         if (event.type == SDL_KEYDOWN &&
+             event.key.keysym.sym == SDLK_ESCAPE) exit(0);
+-        if (ImGui::GetCurrentContext() != NULL) {
++        if (Ui::GetCurrentContext() != NULL) {
+             ImGui_ImplSDL2_ProcessEvent(&event);
+         }
+         /* Same handler the running loop uses: an injected key resolves through
+@@ -5747,6 +5849,22 @@ bool gb_platform_poll_events(GBContext* ctx) {
+     gb_debug_server_wait_if_paused();
+ 
+     SDL_Event event;
++    // Native Android dialogs pause the cart but keep lifecycle events and queued options responsive.
++    while (g_mobile_menu.load() && !g_save_import_restart) {
++        gb_debug_server_poll();
++        game_on_frame(ctx);
++        while (SDL_PollEvent(&event)) {
++            if (!handle_runtime_event(&event,ctx)) return false;
++        }
++        SDL_Delay(8);
++    }
++    if(g_save_import_restart) {
++        // This runs after generated guest code has returned to the host.
++        // Preserve the imported cartridge RAM while resetting the machine.
++        g_save_import_restart=false;gb_context_reset(ctx,true);
++        gb_rewind_clear(ctx);if(gb_custom_reset)gb_custom_reset(ctx);
++        apply_post_load_host_state(ctx);
++    }
+ 
+     /* Drain the queue whenever there is anything to drain. Headless runs have
+      * no window but still carry injected events, and plain benchmark mode skips
+@@ -5758,7 +5876,7 @@ bool gb_platform_poll_events(GBContext* ctx) {
+     g_injected_event_pending = false;
+     if (drain_events) {
+         while (SDL_PollEvent(&event)) {
+-            if (ImGui::GetCurrentContext() != NULL) {
++            if (Ui::GetCurrentContext() != NULL) {
+                 ImGui_ImplSDL2_ProcessEvent(&event);
+             }
+             if (!handle_runtime_event(&event, ctx)) {
+@@ -5770,7 +5888,7 @@ bool gb_platform_poll_events(GBContext* ctx) {
+             if (!SDL_WaitEvent(&event)) {
+                 continue;
+             }
+-            if (ImGui::GetCurrentContext() != NULL) {
++            if (Ui::GetCurrentContext() != NULL) {
+                 ImGui_ImplSDL2_ProcessEvent(&event);
+             }
+             if (!handle_runtime_event(&event, ctx)) {
+@@ -5780,6 +5898,16 @@ bool gb_platform_poll_events(GBContext* ctx) {
+     }
+     
+     /* Handle Automation Inputs */
++    // JNI action bits can change without an SDL event (including analog triggers).
++    update_runtime_action_state(ctx);
++    static unsigned previous_mobile_input=0;
++    const unsigned mobile_input=g_mobile_input.load();
++    const unsigned new_mobile_input=mobile_input & ~previous_mobile_input;
++    const uint8_t selected_rows=ctx ? ctx->io[0x00] : 0xff;
++    if(ctx && (((new_mobile_input & 15) && !(selected_rows & 0x10)) ||
++               ((new_mobile_input & 240) && !(selected_rows & 0x20)))) request_joypad_interrupt(ctx);
++    previous_mobile_input=mobile_input;
++
+     uint8_t previous_script_dpad = g_script_joypad_dpad;
+     uint8_t previous_script_buttons = g_script_joypad_buttons;
+     g_script_joypad_dpad = 0xFF;
+@@ -5851,12 +5979,16 @@ bool gb_platform_poll_events(GBContext* ctx) {
+ 
+     record_manual_input_state(current_cycles);
+ 
++    /* Game-owned presentation/options are processed on the game thread. */
++    game_on_frame(ctx);
++
+     return true;
+ }
+ 
+ 
+ 
+ void gb_platform_render_frame(const uint32_t* framebuffer) {
++    game_post_frame(g_registered_ctx);
+     /* Debug server: record frame state and check watchpoints */
+     gb_debug_server_record_frame();
+     gb_debug_server_check_watchpoints();
+@@ -6106,6 +6238,117 @@ static bool savestate_slot_exists(const GBContext* ctx, int slot, std::string* o
+     return fs::exists(fs::path(filename), ec) && !ec;
+ }
+ 
++static std::string savestate_slot_modified_text(const GBContext* ctx, int slot) {
++    std::string path;
++    if (!savestate_slot_exists(ctx, slot, &path)) {
++        return gb_ui_text("Empty slot");
++    }
++
++    std::error_code ec;
++    const fs::file_time_type file_time = fs::last_write_time(fs::path(path), ec);
++    if (ec) {
++        return gb_ui_text("Saved state available");
++    }
++
++    /* Convert file_clock to system_clock without requiring C++20 clock_cast. */
++    const auto system_time = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
++        file_time - fs::file_time_type::clock::now() + std::chrono::system_clock::now());
++    const std::time_t timestamp = std::chrono::system_clock::to_time_t(system_time);
++    std::tm local_time = {};
++#ifdef _WIN32
++    if (localtime_s(&local_time, &timestamp) != 0) {
++        return gb_ui_text("Saved state available");
++    }
++#else
++    if (!localtime_r(&timestamp, &local_time)) {
++        return gb_ui_text("Saved state available");
++    }
++#endif
++    char formatted[32];
++    if (std::strftime(formatted, sizeof(formatted), "%Y-%m-%d %H:%M", &local_time) == 0) {
++        return gb_ui_text("Saved state available");
++    }
++    return formatted;
++}
++
++static void invalidate_savestate_preview_texture(void) {
++    if (g_savestate_preview_tex && g_gl_context) {
++        glDeleteTextures(1, &g_savestate_preview_tex);
++    }
++    g_savestate_preview_tex = 0;
++    g_savestate_preview_path.clear();
++    g_savestate_preview_mtime_valid = false;
++}
++
++static void save_savestate_preview(const char* state_path) {
++    if (!state_path || !state_path[0]) return;
++    const uint32_t* source = g_presented_frame ? g_presented_frame :
++        (g_last_guest_framebuffer_valid ? g_last_guest_framebuffer : nullptr);
++    int width = g_presented_frame ? g_presented_width : gb_ws_render_width();
++    if (!source || width < 1 || width > GB_MAX_RENDER_WIDTH) return;
++
++    std::vector<uint8_t> rgba((size_t)width * GB_SCREEN_HEIGHT * 4);
++    for (int i = 0; i < width * GB_SCREEN_HEIGHT; ++i) {
++        const uint32_t pixel = source[i]; /* host framebuffer is packed ARGB */
++        rgba[(size_t)i * 4 + 0] = (uint8_t)(pixel >> 16);
++        rgba[(size_t)i * 4 + 1] = (uint8_t)(pixel >> 8);
++        rgba[(size_t)i * 4 + 2] = (uint8_t)pixel;
++        rgba[(size_t)i * 4 + 3] = (uint8_t)(pixel >> 24);
++    }
++
++    const std::string preview_path = std::string(state_path) + ".png";
++    if (stbi_write_png(preview_path.c_str(), width, GB_SCREEN_HEIGHT, 4,
++                       rgba.data(), width * 4)) {
++        invalidate_savestate_preview_texture();
++    }
++}
++
++static GLuint savestate_preview_texture(const GBContext* ctx, int slot) {
++    std::string state_path;
++    if (!g_gl_context || !savestate_slot_exists(ctx, slot, &state_path)) {
++        invalidate_savestate_preview_texture();
++        return 0;
++    }
++
++    const std::string preview_path = state_path + ".png";
++    std::error_code ec;
++    const fs::file_time_type mtime = fs::last_write_time(fs::path(preview_path), ec);
++    if (ec) {
++        invalidate_savestate_preview_texture();
++        return 0;
++    }
++    if (g_savestate_preview_tex && g_savestate_preview_path == preview_path &&
++        g_savestate_preview_mtime_valid && g_savestate_preview_mtime == mtime) {
++        return g_savestate_preview_tex;
++    }
++
++    invalidate_savestate_preview_texture();
++    int width = 0, height = 0, channels = 0;
++    stbi_uc* pixels = stbi_load(preview_path.c_str(), &width, &height, &channels, 4);
++    if (!pixels || width < 1 || height < 1) {
++        if (pixels) stbi_image_free(pixels);
++        return 0;
++    }
++
++    glGenTextures(1, &g_savestate_preview_tex);
++    glBindTexture(GL_TEXTURE_2D, g_savestate_preview_tex);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
++    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0,
++                 GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
++    glBindTexture(GL_TEXTURE_2D, 0);
++    stbi_image_free(pixels);
++
++    g_savestate_preview_path = preview_path;
++    g_savestate_preview_mtime = mtime;
++    g_savestate_preview_mtime_valid = true;
++    return g_savestate_preview_tex;
++}
++
+ static bool save_savestate_slot(GBContext* ctx, int slot) {
+     if (!ctx) {
+         set_savestate_status("Save", slot, false, "No active game context");
+@@ -6115,6 +6358,7 @@ static bool save_savestate_slot(GBContext* ctx, int slot) {
+     char filename[512];
+     sdl_get_savestate_path(filename, sizeof(filename), ctx, slot);
+     const bool success = gb_platform_save_state_path(ctx, filename);
++    if (success) save_savestate_preview(filename);
+     set_savestate_status("Save", slot, success, filename);
+     return success;
+ }
+@@ -6193,6 +6437,17 @@ bool gb_platform_load_state_path(GBContext* ctx, const char* path) {
+     return true;
+ }
+ 
++bool gb_platform_load_state_data(GBContext* ctx, const uint8_t* data, size_t size) {
++    if(!gb_snapshot_deserialize(ctx,data,size))return false;
++    gb_rewind_clear(ctx);apply_post_load_host_state(ctx);return true;
++}
++bool gb_platform_battery_path(const GBContext* ctx,char* out,size_t size) {
++    if(!ctx||!out||size<512)return false;
++    char name[64];context_storage_name(ctx,name,sizeof name);
++    sdl_get_save_path(out,size,name);return out[0]!=0;
++}
++void gb_platform_request_restart(void) { g_save_import_restart=true; }
++
+ bool gb_platform_get_presented_frame(const uint32_t** pixels, int* width, int* height) {
+     if (!g_presented_frame || g_presented_width <= 0 || g_presented_height <= 0) {
+         return false;
+@@ -6217,6 +6472,10 @@ static bool delete_savestate_slot(GBContext* ctx, int slot) {
+         set_savestate_status("Delete", slot, false, "Slot file does not exist");
+         return false;
+     }
++    const std::string preview_path = std::string(filename) + ".png";
++    std::error_code preview_ec;
++    fs::remove(fs::path(preview_path), preview_ec);
++    if (g_savestate_preview_path == preview_path) invalidate_savestate_preview_texture();
+     set_savestate_status("Delete", slot, removed && !ec, filename);
+     return removed && !ec;
+ }
+@@ -6232,6 +6491,7 @@ static bool sdl_load_battery_ram(GBContext* ctx, const char* rom_name, void* dat
+     size_t read = fread(data, 1, size, f);
+     fclose(f);
+     
++    if (read == size) game_on_host_event(ctx,"battery_load");
+     return read == size;
+ }
+ 
+@@ -6531,6 +6791,40 @@ void gb_platform_register_context(GBContext* ctx) {
+     }
+ }
+ 
++extern "C" void gb_platform_features_input(unsigned mask) { g_mobile_input.store(mask); }
++extern "C" void gb_platform_features_menu(int open) { g_mobile_menu.store(open != 0); }
++
++/* Small game-options bridge; all callers run on the SDL/game thread. */
++extern "C" void gb_platform_features_speed(int percent) {
++    g_speed_percent = percent >= 100 && percent <= 800 ? percent : 100;
++}
++extern "C" int gb_platform_features_speed_get(void) {
++    return effective_speed_percent();
++}
++extern "C" int gb_platform_features_controller(void) {
++    return g_controller && SDL_GameControllerGetAttached(g_controller) ? 1 : 0;
++}
++extern "C" int gb_platform_features_controller_id(void) {
++    return gb_platform_features_controller() ? SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_controller)) : -1;
++}
++extern "C" void gb_platform_features_scale(int aspect) {
++    g_features_stretch_aspect = aspect;
++    g_render_scaling_mode = aspect ? GB_RENDER_SCALING_STRETCH : GB_RENDER_SCALING_PIXEL_PERFECT;
++#ifndef __ANDROID__
++    const bool want_border = aspect == 0 && !g_border_files.empty();
++    if (g_border_enabled != want_border) {
++        g_border_enabled = want_border;
++        apply_border_change();
++    }
++#endif
++    update_game_viewport();
++}
++
++extern "C" void gb_platform_features_viewport(int* w,int* h,int* ww,int* wh) {
++    *w=g_game_viewport.w; *h=g_game_viewport.h;
++    SDL_GetWindowSize(g_window,ww,wh);
++}
++
+ #else  /* !GB_HAS_SDL2 */
+ 
+ /* Stub implementations when SDL2 is not available */
+
