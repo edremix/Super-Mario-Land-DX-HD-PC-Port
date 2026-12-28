@@ -18,12 +18,18 @@ foreach ($required in @($GeneratedProject,$Sdl2CmakeDir,$ZlibStaticLibrary,$Zlib
     if (-not (Test-Path -LiteralPath $required)) { throw "Required build input not found: $required" }
 }
 $GeneratedProject = (Resolve-Path -LiteralPath $GeneratedProject).Path
+$featureRoot = Join-Path $repo 'achievements\source\features'
+$gameBuild = Join-Path $PSScriptRoot 'game_build.cmake'
+if (-not (Test-Path -LiteralPath (Join-Path $featureRoot 'features.cmake'))) { throw "Public feature source missing: $featureRoot" }
+Copy-Item -LiteralPath $gameBuild -Destination (Join-Path (Split-Path -Parent $GeneratedProject) 'game_build.cmake') -Force
 $build = Join-Path $GeneratedProject 'build'
 $common = @('-std=c++17','-O2','-municode','-mwindows')
 & $compiler @common (Join-Path $launcherSource 'launcher.cpp') '-lbcrypt' '-lshell32' '-o' (Join-Path $GeneratedProject 'Launch.exe')
 if ($LASTEXITCODE -ne 0) { throw "Launch.exe compilation failed ($LASTEXITCODE)" }
 & $compiler @common (Join-Path $launcherSource 'settings_launcher.cpp') '-lcomdlg32' '-lshell32' '-o' (Join-Path $GeneratedProject 'Settings.exe')
 if ($LASTEXITCODE -ne 0) { throw "Settings.exe compilation failed ($LASTEXITCODE)" }
+$env:SML_FEATURE_ROOT = $featureRoot.Replace('\','/')
+try {
 & $cmake.Source -G Ninja -S $GeneratedProject -B $build `
     '-DCMAKE_C_COMPILER=clang' '-DCMAKE_CXX_COMPILER=clang++' `
     "-DCMAKE_C_FLAGS=-I$GlesIncludeDir" "-DCMAKE_CXX_FLAGS=-I$GlesIncludeDir" `
@@ -33,5 +39,5 @@ if ($LASTEXITCODE -ne 0) { throw "Settings.exe compilation failed ($LASTEXITCODE
 if ($LASTEXITCODE -ne 0) { throw "CMake configure failed ($LASTEXITCODE)" }
 & $cmake.Source --build $build --parallel 4
 if ($LASTEXITCODE -ne 0) { throw "Native game build failed ($LASTEXITCODE)" }
+} finally { Remove-Item Env:SML_FEATURE_ROOT -ErrorAction SilentlyContinue }
 Write-Host "Built $Game from the caller-provided generated project. No ROM or generated source is copied into this repository."
-
