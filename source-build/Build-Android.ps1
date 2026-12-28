@@ -21,8 +21,13 @@ $env:ANDROID_HOME = (Resolve-Path -LiteralPath $AndroidSdkRoot).Path
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 $env:SDL2_SOURCE_DIR = (Resolve-Path -LiteralPath $Sdl2SourceDir).Path.Replace('\','/')
 $env:SML_FEATURE_ROOT = $featureRoot.Replace('\','/')
-$gameBuild = Join-Path $PSScriptRoot 'game_build.cmake'
-Copy-Item -LiteralPath $gameBuild -Destination (Join-Path (Split-Path -Parent (Split-Path -Parent $GeneratedAndroidProject)) 'game_build.cmake') -Force
+$nativeCmake = Join-Path $GeneratedAndroidProject 'app\jni\src\CMakeLists.txt'
+if (-not (Test-Path -LiteralPath $nativeCmake)) { throw "Generated Android native CMake file missing: $nativeCmake" }
+$nativeCmakeText = Get-Content -LiteralPath $nativeCmake -Raw
+$featureInclude = 'include("$ENV{SML_FEATURE_ROOT}/features.cmake")'
+$nativeCmakeText = [regex]::Replace($nativeCmakeText, 'include\("\$\{GBRECOMP_OUT_DIR\}/\.\./\.\./\.\./features/features\.cmake"\)', [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $featureInclude })
+if (-not $nativeCmakeText.Contains($featureInclude)) { throw 'Could not redirect Android feature include to the public source tree.' }
+[IO.File]::WriteAllText($nativeCmake,$nativeCmakeText,[Text.UTF8Encoding]::new($false))
 $gradle = Join-Path $GeneratedAndroidProject 'gradlew.bat'
 if (-not (Test-Path -LiteralPath $gradle)) { throw 'Generated Android project is missing gradlew.bat.' }
 Copy-Item -LiteralPath (Join-Path $overlay 'AndroidManifest.xml') -Destination (Join-Path $appMain 'AndroidManifest.xml') -Force
