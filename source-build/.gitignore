@@ -1,0 +1,18 @@
+# Private ROM inputs, generated game code, build products, local config and user data
+*.gb
+*.gbc
+*.sav
+*.srm
+*.state
+*.smlsave
+*.local.toml
+output/
+build/
+android/.gradle/
+android/app/build/
+android/app/src/main/assets/
+*.apk
+*.aab
+*.exe
+*.dll
+

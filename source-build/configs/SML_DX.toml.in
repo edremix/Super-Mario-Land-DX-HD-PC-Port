@@ -1,0 +1,11 @@
+[rom]
+path = "@ROM@"
+output_dir = "@OUTPUT@"
+runtime_dir = "@RUNTIME@"
+output_prefix = "SML_DX"
+
+[options]
+aggressive_scan = true
+emit_comments = true
+dispatch_misses = "@DISPATCH@"
+
