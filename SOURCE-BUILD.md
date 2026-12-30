@@ -24,6 +24,6 @@ Both Windows launcher sources compiled locally with LLVM-MinGW 20261104-ucrt-x86
 
 ## Boundaries
 
-The generated project is derived from the builder's private ROM and must stay local. The runtime patch is limited to common runtime/UI code; no generated game functions, ROMs, saves, release binaries or frame artwork are included. The [license/provenance review](docs/Supply-Chain/LICENSE-REVIEW.md) continues to mark the fork-specific upstream license, legacy binary provenance and game-derived artwork/code permissions unresolved.
+The generated project is derived from the builder's private ROM and must stay local. The runtime patch is limited to common runtime/UI code; no generated game functions, ROMs, saves, release binaries or frame artwork are included. Matthew Stanley confirmed MIT redistribution rights for his original contributions to the pinned recompiler fork, and Toruzz stated that his own DX-hack contributions may be treated as CC0/public-domain-equivalent for this purpose; see [license and source provenance](PROVENANCE-AND-LICENSES.md). The [Windows DLL inventory](WINDOWS-DLL-PROVENANCE.md) records package and byte provenance. Nintendo-owned game-derived output and other third-party rights are still not cleared by those statements.
 
 See [detailed source-build commands](source-build/BUILD-SOURCE.md) and [component/license/artifact provenance](PROVENANCE-AND-LICENSES.md) for the full input chain, historical asset hashes and explicitly open licensing/build reproducibility items.
