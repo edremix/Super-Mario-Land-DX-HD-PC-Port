@@ -70,7 +70,12 @@ public final class RomImportActivity extends Activity {
         });
     }
     private void startGame() {
-        Intent game = new Intent(); game.setClassName(this,getPackageName()+".GameActivity");startActivity(game);finish();
+        Intent game = new Intent();
+        game.setClassName(this,getPackageName()+".GameActivity");
+        // Forward the RecompLauncher session through ROM setup to SDL.
+        String session = getIntent().getStringExtra("RL_SESSION");
+        if (session != null && !session.isEmpty()) game.putExtra("RL_SESSION", session);
+        startActivity(game);finish();
     }
     @Override protected void onDestroy() { worker.shutdown(); super.onDestroy(); }
 }
