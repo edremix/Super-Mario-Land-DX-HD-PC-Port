@@ -11,6 +11,9 @@ for game,pkg in [('SML_DX','sml_dx'),('SML2_DX','sml2_dx')]:
     assert launchers[0].get(android+'exported')=='true'
     game_activity=next(a for a in activities if a.get(android+'name').endswith('.GameActivity'))
     assert game_activity.get(android+'exported')=='false'
+    import_activity=(app/'src/main/java/io/gbrecompiled/mobile/RomImportActivity.java').read_text(encoding='utf-8')
+    assert 'getIntent().getStringExtra("RL_SESSION")' in import_activity
+    assert 'game.putExtra("RL_SESSION", session)' in import_activity
     rules=ET.parse(app/'src/main/res/xml/backup_rules.xml').getroot()
     assert {'accounts/','game.gbc','rom-import.tmp'} <= {e.get('path') for e in rules.findall('exclude')}
 with tempfile.TemporaryDirectory(prefix='rom-free-ci-') as name:
