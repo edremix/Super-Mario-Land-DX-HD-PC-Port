@@ -33,7 +33,8 @@
     ],
     "args": [
       "--data-dir={data}"
-    ]
+    ],
+    "opens": "game"
   },
   "prepare": {
     "program": [
